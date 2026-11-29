@@ -19,9 +19,9 @@ const seLayout: ChapterInfo[] = [
 ];
 
 describe('findStoryRange', () => {
-  it('Standard Ebooks layout: skips titlepage/imprint, drops colophon/uncopyright, keeps endnotes', () => {
+  it('Standard Ebooks layout: skips titlepage/imprint, drops endnotes, colophon and uncopyright', () => {
     const r = findStoryRange({ chapterTypes: {} }, seLayout);
-    expect(r).toEqual({ start: 2, end: 5 });
+    expect(r).toEqual({ start: 2, end: 4 });
     expect(findStoryStart({ chapterTypes: {} }, seLayout)).toEqual({ chapterIndex: 2 });
   });
 
@@ -42,7 +42,7 @@ describe('findStoryRange', () => {
   it('bodymatter landmark wins over file names', () => {
     const r = findStoryRange({ bodymatterHref: 'text/chapter-2.xhtml#top', chapterTypes: {} }, seLayout);
     expect(r.start).toBe(3);
-    expect(r.end).toBe(5);
+    expect(r.end).toBe(4);
   });
 
   it('works from file names alone, case-insensitive', () => {
@@ -72,5 +72,18 @@ describe('findStoryRange', () => {
     const chapters = [ch('imprint.xhtml'), ch('colophon.xhtml'), ch('end.xhtml')];
     const r = findStoryRange({ chapterTypes: { 'colophon.xhtml': ['chapter'] } }, chapters);
     expect(r).toEqual({ start: 1, end: 2 });
+  });
+
+  it('endnotes by epub:type token or heading text are back matter; "Note" and mid-book endnotes stay', () => {
+    for (const token of ['endnotes', 'rearnotes', 'footnotes']) {
+      const chapters = [ch('a.xhtml'), ch('b.xhtml'), ch('c.xhtml')];
+      expect(findStoryRange({ chapterTypes: { 'c.xhtml': [token] } }, chapters)).toEqual({ start: 0, end: 1 });
+    }
+    const text = [ch('x1.html', 'Chapter I', 3000), ch('x2.html', 'Endnotes', 90)];
+    expect(findStoryRange({ chapterTypes: {} }, text)).toEqual({ start: 0, end: 0 });
+    const note = [ch('x1.html', 'Chapter I', 3000), ch('x2.html', 'Note', 90), ch('x3.html', 'Notes', 90)];
+    expect(findStoryRange({ chapterTypes: {} }, note)).toEqual({ start: 0, end: 2 });
+    const mid = [ch('a.xhtml'), ch('endnotes.xhtml'), ch('c.xhtml')];
+    expect(findStoryRange({ chapterTypes: {} }, mid)).toEqual({ start: 0, end: 2 });
   });
 });

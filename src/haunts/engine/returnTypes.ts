@@ -61,6 +61,8 @@ export interface ReturnVisualOut extends VisualOut {
 export interface ReturnPort {
   /** Fast attack only when opened with `jumpSound`. */
   readonly audio: AudioOut;
+  /** Plays the recorded Jump_Sound once (jump channel only). See `GatePort.playJump`. */
+  playJump(opts: { attackMs?: number; maxMs: number }): boolean;
   readonly visual: ReturnVisualOut;
   close(): void;
 }

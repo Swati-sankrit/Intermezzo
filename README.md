@@ -47,6 +47,9 @@ Every bundled image or sound file is CC0 or the project's own work, contains no 
 |---|---|---|
 | `public/ghosts/ghost-standing.png` | Own work, generated with Google Gemini | Own work, generated with Google Gemini |
 | `public/ghosts/ghost-face.png` | Own work, generated with Google Gemini | Own work, generated with Google Gemini |
+| `public/sounds/jumpscare.m4a` | TODO: confirm | TODO: confirm |
+
+The licence of `public/sounds/jumpscare.m4a` must be confirmed as CC0 or the project's own work before release.
 
 A backup of the original, unprocessed files is kept outside `public/`, in `assets-src/ghosts/`, so later cleanup work stays reversible.
 

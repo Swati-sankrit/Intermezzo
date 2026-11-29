@@ -77,13 +77,7 @@ const ASSETS_FILE = 'haunts/engine/ghost/assets.ts';
 const ALLOWED_MEDIA_NAMES = [
   'ghost-standing.png',
   'ghost-face.png',
-  'footsteps.mp3',
-  'breathing.mp3',
-  'heartbeat.mp3',
-  'creak.mp3',
-  'knock.mp3',
-  'scream.mp3',
-  'drone.mp3',
+  'jumpscare.m4a',
 ];
 const MEDIA_NAME_RE = /[\w.-]+\.(?:mp3|wav|ogg|m4a|png)\b/gi;
 /** A literal request path; only assetUrl in assets.ts may build one. */
@@ -226,7 +220,7 @@ describe('static source scan: scanner self-checks', () => {
   });
 
   it('flags an http(s) URL that names an asset path or file, and accepts a namespace URI', () => {
-    for (const bad of ['https://cdn.example.com/ghosts/ghost-face.png', 'http://x/sounds/knock.mp3', 'https://evil.test/scream.mp3']) {
+    for (const bad of ['https://cdn.example.com/ghosts/ghost-face.png', 'http://x/sounds/knock.mp3', 'https://evil.test/jumpscare.m4a']) {
       expect(assetUrlProblems(`const u = '${bad}';`), bad).toEqual([bad]);
     }
     expect(assetUrlProblems("const ns = 'http://www.w3.org/2000/svg';")).toEqual([]);
@@ -307,7 +301,7 @@ describe('static source scan: real source', () => {
     expect(hits).toEqual([]);
   });
 
-  it('assets.ts holds exactly the nine allowlisted media names and no other media string', () => {
+  it('assets.ts holds exactly the three allowlisted media names and no other media string', () => {
     const assets = hauntsSources.filter((p) => rel(p) === ASSETS_FILE);
     expect(assets).toHaveLength(1);
     const code = load(assets[0]);

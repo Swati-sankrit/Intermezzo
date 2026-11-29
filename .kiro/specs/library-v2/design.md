@@ -217,18 +217,13 @@ The reader gets the Local_Date from one small helper in the UI layer (built from
 ### `src/library/frontMatter.ts`
 
 ```ts
-export interface LandmarkData {
-  bodymatterHref?: string;                 // from EPUB landmarks nav, if present
-  chapterTypes: Record<string, string[]>;  // href -> epub:type tokens, if present
-}
-export function findStoryStart(landmarks: LandmarkData, chapters: { href: string }[]): { chapterIndex: number }
+export interface LandmarkData { bodymatterHref?: string; chapterTypes: Record<string, string[]> }
+export interface ChapterInfo { href: string; title?: string; heading?: string; wordCount?: number }
+export function findStoryRange(landmarks: LandmarkData, chapters: ChapterInfo[]): { start: number; end: number } // inclusive
+export function findStoryStart(landmarks: LandmarkData, chapters: ChapterInfo[]): { chapterIndex: number } // wrapper: range.start
 ```
 
-Pure, no DOM (9.9). `useLibrary`'s EPUB-opening path extracts `LandmarkData` from epub.js's already-parsed `book.navigation` (the same `nav.toc`-reading code path `parser.ts` uses for TOC labels) and the spine items' `epub:type` properties, then hands plain data to `findStoryStart`. Resolution order (9.1–9.3):
-
-1. If `bodymatterHref` matches a chapter, that chapter is the Story_Start.
-2. Else, the FRONT_MATTER_TYPES set (`titlepage`, `halftitle`, `frontmatter`, `toc`, `epigraph`, `dedication`, `copyright-page`, `imprint`) is used to classify each chapter by its `epub:type`; the first chapter not in that set is the Story_Start.
-3. Else (no landmark, no markers, or no match found), Story_Start is chapter 0.
+Pure, no DOM (9.9). The loader (`src/reader/epubStory.ts`) reads the landmarks array from epub.js `book.loaded.navigation` and the `epub:type` tokens from the chapter body and its direct children (epub.js 0.3.93 spine `properties` do not carry `epub:type`). Detection order (9.1, 9.2, 9.11, 9.12): `bodymatter` landmark, then `epub:type`, then spine file name, then a conservative heading-text fallback (exact matter word, chapter of 400 words or fewer), then the whole book. Front matter: titlepage, halftitle, frontmatter, toc, epigraph, dedication, copyright-page, imprint. Back matter at the end: colophon, uncopyright, copyright-page, and endnotes (`endnotes`, `rearnotes`, `footnotes`, file name `endnotes`, heading "Endnotes") (9.13). Chapters with story tokens never count as matter, so Dracula's final "Note" chapter stays in the story (9.15). Matter chapters stay loaded with unchanged indices; progress and finishing use Story_Start to Story_End, with no "Next chapter" into back matter (9.14). `Book.story` stores the range for uploaded EPUBs.
 
 ### `src/library/chunkMerger.ts`
 
@@ -354,9 +349,9 @@ For any sequence of shelf operations (add, finish, move, remove) drawn from `she
 
 ### Property 5: Front-matter detection never skips the story and is conservative without markers
 
-For any set of chapters with a designated `bodymatter` landmark or a set of `epub:type` front-matter markers, `findStoryStart` returns a `chapterIndex` at or before the designated chapter, and every chapter index less than the returned `chapterIndex` is one of the chapters the input marked as front matter. For any set of chapters with no landmark and no markers, `findStoryStart` returns chapter index 0.
+For any chapter list and markers, `findStoryRange` returns `start <= end`, never places a chapter marked as story outside the range, and every chapter outside the range is marked front matter (before `start`) or back matter, including endnotes (after `end`). The chapter list is never altered: nothing is dropped and order is kept. For any chapter list with no landmark and no markers, the range is the whole book.
 
-**Validates: Requirements 9.3, 9.4, 9.9**
+**Validates: Requirements 9.3, 9.4, 9.9, 9.13, 9.16**
 
 ### Property 6: Reading-chunk merging preserves text and respects chapter and size rules
 

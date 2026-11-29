@@ -168,20 +168,15 @@ describe('jumpscare', () => {
     expect(w.overlays()).toHaveLength(0);
     expect(() => jumpscare.end()).not.toThrow();
   });
-  it('plays one jump source and, on end, releases every node, overlay and the channel', async () => {
+  it('makes no audio node itself and, on end, releases the overlay and the channel', async () => {
     const w = make();
     const run = await w.beginEffect(jumpscare, plan({ jumpscare: { ...JUMP, render: 'full' } }));
     expect(w.overlays('jumpscare')).toHaveLength(1);
-    expect(run.sources()).toHaveLength(1);
-    const [src] = run.sources();
-    expect(src.startCalls).toHaveLength(1);
-    expect(src.loop).toBe(false);
+    // The recorded Jump_Sound is played by the gate from its own buffer; the haunt creates no source.
+    expect(run.sources()).toHaveLength(0);
     const channel = w.channelGain(0) as FakeGainNode;
-    expect(w.connectedAmong(run.nodes())).toHaveLength(run.nodes().length);
     expect(w.connectedAmong([channel])).toHaveLength(1);
     jumpscare.end();
-    expect(src.stopCalls).toHaveLength(1);
-    expect(w.connectedAmong(run.nodes())).toEqual([]);
     expect(w.connectedAmong([channel])).toEqual([]);
     expect(w.overlays()).toHaveLength(0);
   });
@@ -194,7 +189,7 @@ describe('jumpscare', () => {
     expect(target).toBeLessThanOrEqual(0.5);
     expect(gain.valueAt(0.02)).toBeCloseTo(target, 9);
     expect(gain.valueAt(0.01)).toBeLessThan(target);
-    expect(run.sources()).toHaveLength(1);
+    expect(run.sources()).toHaveLength(0);
   });
   it('Nightmare shows ghost-face.png and Classic shows ghost-standing.png, never SVG', async () => {
     const expected = [['nightmare', '/ghosts/ghost-face.png'], ['classic', '/ghosts/ghost-standing.png']] as const;

@@ -1,5 +1,6 @@
 /** Dependencies of `createGate`. Everything outside the pure plan is injected so tests can fake it. */
 import type { AudioAdapterDeps } from './audioTypes';
+import type { JumpSoundLoader } from './jumpSoundLoader';
 import type { ReducedMotionAdapter } from './reducedMotion';
 import type { TickScheduler } from './tickHost';
 import type { VisualHosts } from './visualTypes';
@@ -11,6 +12,8 @@ export interface StorageEventTarget {
 }
 
 export interface GateDeps {
+  /** Test seam; defaults to the shared loader. */
+  readonly jumpSound?: JumpSoundLoader;
   /** Audio context factory and the Audio_Unlock event target. */
   readonly audio: AudioAdapterDeps;
   /** Stage host elements for the visual adapter. */

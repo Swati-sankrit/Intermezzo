@@ -1444,22 +1444,102 @@ The user saw content left of centre at about 2000 px in a real browser. The inve
 | Book | Chapters kept | Story start | Story end |
 |---|---|---|---|
 | Dracula | 34 | 4: I | 31: Note |
-| Frankenstein | 37 | 6: Letter I | 34: Endnotes |
+| Frankenstein | 37 | 6: Letter I | 33: Chapter XXIV |
 | The Strange Case of Dr Jekyll and Mr Hyde | 13 | 1: Story of the Door | 10: Henry Jekyll’s Full Statement of the Case |
 | The Picture of Dorian Gray | 25 | 3: I | 22: XX |
-| The Vampire | 8 | 4: The Vampire | 5: Endnotes |
+| The Vampire | 8 | 4: The Vampire | 4: The Vampire |
 | The Turn of the Screw | 28 | 1: Prologue | 25: XXIV |
 | The Hound of the Baskervilles | 20 | 3: I: Mr. Sherlock Holmes | 17: XV: A Retrospection |
-| Short Fiction | 74 | 5: Metzengerstein | 71: Endnotes |
+| Short Fiction | 74 | 5: Metzengerstein | 70: Landor’s Cottage |
 | Pride and Prejudice | 64 | 1: I | 61: LXI |
-| Jane Eyre | 45 | 4: I | 42: Endnotes |
+| Jane Eyre | 45 | 4: I | 41: XXXVIII: Conclusion |
 | Wuthering Heights | 37 | 1: I | 34: XXXIV |
 | A Christmas Carol | 10 | 3: Stave I: Marley’s Ghost | 7: Stave V: The End of It |
-| Treasure Island | 47 | 4: Part I: The Old Buccaneer | 44: Endnotes |
-| The Time Machine | 17 | 1: I | 14: Endnotes |
+| Treasure Island | 47 | 4: Part I: The Old Buccaneer | 43: XXXIV: And Last |
+| The Time Machine | 17 | 1: I | 13: Epilogue |
 | The Invisible Man | 32 | 1: I: The Strange Man’s Arrival | 29: Epilogue |
 | The Adventures of Sherlock Holmes | 15 | 1: A Scandal in Bohemia | 12: The Adventure of the Copper Beeches |
 
-Notes: "Endnotes" and Dracula's "Note" remain inside the story range because only colophon, uncopyright and copyright-page were asked to be excluded. Jekyll and Hyde opens at "Story of the Door" (Imprint is chapter 0) and ends before the Colophon.
+Notes: Endnotes now count as back matter (task 13.4), so the six books with Endnotes end before them. Dracula's final "Note" chapter stays in the story. Jekyll and Hyde opens at "Story of the Door" (Imprint is chapter 0) and ends before the Colophon.
 
-**Spec status:** `requirements.md` (Requirement 9) and `design.md` still describe front matter only. The back-matter exclusion (Story_End) was added at the user's request; the spec has not been updated yet.
+**Spec status:** `requirements.md` (Requirement 9) and `design.md` were updated for back matter and Endnotes (9.13–9.16).
+
+## 2026-11-28 ghost-dread, task 20.1: audio API check
+Docs only; no code changed. Sources were fetched on this date.
+
+**fetch and `Response.arrayBuffer()`** ([MDN: Response.arrayBuffer](https://developer.mozilla.org/en-US/docs/Web/API/Response/arrayBuffer)). `arrayBuffer()` returns a promise for an `ArrayBuffer`. It rejects with `TypeError` if the body is disturbed/locked or cannot be decoded, `RangeError` if the buffer cannot be created, and `AbortError` if aborted. MDN's own example checks `response.ok` before reading, because `fetch` does not reject on HTTP 404/500. So the loader must test `response.ok` and treat a non-ok response as a failed load. A relative URL like `/sounds/jumpscare.m4a` is same-origin; no CORS applies.
+
+**`BaseAudioContext.decodeAudioData`** ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/decodeAudioData), [Web Audio spec](https://webaudio.github.io/web-audio-api/)).
+- Promise form: `decodeAudioData(arrayBuffer)` returns a promise that fulfils with an `AudioBuffer`. The callback form is kept for legacy reasons. MDN marks it Baseline, widely available.
+- The result is resampled to the context's sample rate. It needs complete file data, not fragments.
+- Undecodable data: the spec says the promise is rejected when the data cannot be decoded (MIME sniffing fails or decoding fails), and the error callback is called. The spec text I fetched shows the "can decode is false" branch but cut off before the exact error name; the usual one is `EncodingError`. I did not confirm that name in the docs, so the loader must catch any rejection and not depend on the name. A corrupted-but-decodable stream may only produce a console warning.
+- Detaching: yes. The spec's steps detach the `audioData` `ArrayBuffer` before decoding. A second call with the same buffer rejects with `DataCloneError`. The loader must pass a fresh buffer and never reuse it.
+- Content type is sniffed from the bytes, not from the file extension or the response header.
+
+**AAC in MP4/M4A with `decodeAudioData`.**
+- MDN's [audio codec guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Audio_codecs) says AAC in an MP4 container is supported by all major browsers. Its [container guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Containers) lists AAC as supported in MPEG-4.
+- The Web Audio spec says `decodeAudioData` accepts any format the `audio` element supports, so Chrome, Edge and Safari decode AAC-LC in M4A on the same basis.
+- Firefox: MDN says Firefox does not decode AAC itself (patent reasons) and relies on the operating system or an external library. So support depends on the OS: Linux needs system libraries (the MDN page names GStreamer for MP3 and says "OS or external library" for AAC), and a Linux build without them may fail to decode. Windows and macOS use their media frameworks.
+- Chrome note from the codec guide: AAC is unavailable in Chromium builds (non-Chrome, such as distro Chromium). Same fallback applies.
+- Not confirmed: exact minimum browser versions for AAC in `decodeAudioData`. MDN's compatibility tables did not render in the fetched text. Treat any browser as possibly failing, which Req 16.14 already covers (silent close-up).
+
+**`AudioBufferSourceNode` one-shot** ([start()](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode/start), [stop()](https://developer.mozilla.org/en-US/docs/Web/API/AudioScheduledSourceNode/stop)).
+- `createBufferSource()` (or `new AudioBufferSourceNode(ctx)`), set `source.buffer`, connect, then `start(when?, offset?, duration?)`. `when` of 0 or in the past starts at once. `start()` may be called only once per node; a second call throws `InvalidStateError`, so make a new node for each play.
+- `stop(when?)` stops at that time, or at once if omitted or 0. It throws `InvalidStateError` if `start()` was never called, `RangeError` for a negative time, and has no effect on an already-stopped node. A stop time before the start time means it never plays.
+- Playback ends at the buffer's end by itself (`loop` defaults to false). The `ended` event fires then.
+- The same decoded `AudioBuffer` can feed many source nodes.
+
+**`public/sounds/jumpscare.m4a` (`afinfo -r`; `ffprobe` and `ffmpeg` are not installed)**
+| Field | Value |
+|---|---|
+| File type | m4af (MPEG-4 audio), `file` says "ISO Media, Apple iTunes ALAC/AAC-LC (.M4A) Audio" |
+| Codec | AAC (LC, 1024 frames/packet), 128 kbps |
+| Sample rate | 48000 Hz |
+| Channels | 2, stereo (L R) |
+| Duration | 11.579 s (555770 valid frames, 2048 priming, 262 remainder) |
+| Size | 189286 bytes (186062 bytes audio, 545 packets) |
+| Layout | "not optimized": `moov` after `mdat`, which does not matter for `decodeAudioData` (whole file is fetched) |
+| Peak level | Not shown by `afinfo`. Not measured. |
+The file is 11.6 s long, but the Return_Moment is at most 3 s. 20.2/20.3 must cut playback (stop at the end of the Return_Moment, or pass `duration` to `start`) and fade, so the rest never plays. The peak level is unknown, so the Safety_Gate gain cap alone must bound loudness (it does, per Req 16.12).
+
+**Existing asset loader: none exists.** `src/` has no `assetLoader`, no `loadSound`, no `fetch(` and no `decodeAudioData` (grepped; the only mentions are in the spec's `tasks.md` and `design.md`). What exists is `src/haunts/engine/ghost/assets.ts`, which only holds the allowlist and `assetUrl(kind, name)`.
+- Allowlist: `HAUNT_SOUNDS` lists seven `.mp3` names (footsteps, breathing, heartbeat, creak, knock, scream, drone). `jumpscare.m4a` is not in it, so `assetUrl('sound', 'jumpscare.m4a')` returns `null` today.
+- Path: `assetUrl` builds `/sounds/<name>`, same-origin and correct for this file.
+- Decoding: not implemented anywhere.
+- Restricted context: `HauntAudioContext` (`src/haunts/engine/hauntAudio.ts`) and `createRestrictedContext` (`gate/restrictedAudio.ts`) expose `createBuffer`, `createBufferSource` and so on, but no `decodeAudioData`. The raw `AudioContext` is held only inside `gate/audioGraph.ts`. The design's phrase "existing `assetLoader.loadSound('jumpscare.m4a', ctx)`" does not match the repo.
+
+**What 20.2 must change**
+1. `assets.ts`: set `HAUNT_SOUNDS` to `['jumpscare.m4a']` only (Req 16.15). Update `HauntSoundName` consumers.
+2. Tests that pin the old list must change with it, as an intended spec change and not a weakened test: `src/haunts/__tests__/staticScan.unit.test.ts` (`ALLOWED_MEDIA_NAMES`, the "nine names" test titles and counts, and the `.m4a` rule), `ghost/__tests__/assets.gd29.prop.test.ts` (seven sound names, "nine" wording).
+3. Add a new loader, since none exists. A `loadSound(name, ctx)` that: calls `assetUrl('sound', name)` and returns `null` for `null`; `fetch(url)`; checks `response.ok`; `await response.arrayBuffer()`; `await ctx.decodeAudioData(buf)`; wraps all of it so any failure resolves to `null` with no error shown (Req 16.14). Only the fetch and decode step belongs in a try/catch; the URL and allowlist logic stay pure and testable.
+4. Decode needs a real `AudioContext` method. Decide where it lives: add a `decode(arrayBuffer)` entry to the gate (audio adapter) so haunts still never see the raw context, and have it wait for the context to exist (the context is created at the first click, Req "Audio_Unlock"). Decoding at book open, before the first click, may not have a context yet; 20.2 needs to either decode on unlock or use an `OfflineAudioContext` for the decode. Not decided here; raise it with the user if the design should change.
+5. Keep the decoded buffer (or `null`) where the Jumpscare can read it; the restricted context's `HauntBufferSource.buffer` already accepts `AudioBuffer | null`.
+6. README entry for the file, licence "TODO: confirm" (Req 16.15).
+
+### Task 20.2: preload and decode `jumpscare.m4a` when a book opens
+
+- `engine/ghost/assets.ts`: `HAUNT_SOUNDS = ['jumpscare.m4a']`. `staticScan.unit.test.ts` and `assets.gd29.prop.test.ts` now pin the new list ("three" names); the same-origin path, no-query and reject-other-names checks are unchanged. One scanner self-check sample URL changed from `scream.mp3` to `jumpscare.m4a` (it must still name an allowlisted file).
+- New `engine/gate/jumpSoundLoader.ts`: fetches only `assetUrl('sound', HAUNT_SOUNDS[0])` (`/sounds/jumpscare.m4a`), checks `ok`, reads the bytes, and decodes once a decoder exists. Every failure leaves the buffer null and never throws. A failed fetch can be retried by the next book open (no loop); a failed decode is final. A shared instance means a second book open does not refetch or redecode.
+- `audioAdapter.ts`: new `onContextReady(cb)` hands a `decodeAudioData` closure to the gate when the real context exists (at once if it already does). Haunts never get it.
+- `Gate` gained `preloadJumpSound()` and `jumpBuffer()`. `useHauntEngine` calls `gate.preloadJumpSound()` when the gate is built (the reader mounts). Nothing plays (20.3). The fake gate in `__tests__/fakes.ts` got the two methods.
+- Tests: `engine/__tests__/jumpSoundLoader.unit.test.ts` (7 example tests, real gate and loader; fetch and `decodeAudioData` are replaced because jsdom has neither).
+- Not done: the 11.6 s clip still has to be cut to the 3 s Return_Moment in 20.3; README entry and licence are still open.
+
+### Task 20.3: play the decoded buffer as the Jump_Sound in `jumpscare.ts`
+
+**Partial work from failed attempts.** Kept (reviewed, correct): `gate/jumpPlayback.ts` (rewritten, see below), `AudioChannel.playJump` in `audioTypes.ts` and `audioAdapter.ts` (reworked), `GatePort.playJump` in `types.ts` and `gate.ts` (checks closed, faded, disposed, Sound off, null buffer; passes the reduced-motion flag), `ReturnPort.playJump` in `returnTypes.ts` and `gateReturn.ts` (blocked once the entry is closed). Removed: the `playbacks` set added to `ChannelRecord` in `audioGraph.ts` (`git checkout`; the adapter now keeps one `stopJump` and a `jumpPlayed` flag per channel, so a channel plays once), the old `planJumpTimes` and its 0-offset `start(now, 0, dur)`, and the extra `src.stop(when)`. The 20.2 work was left as is.
+
+**Measurement** (`afconvert` to 16-bit PCM, Python `wave`/`array` over 10 ms windows, first 4-5 s; temp files deleted):
+- Onset (first window above -30 dBFS RMS): 0.04 s. Sharpest rise: the window at 0.02 s (about -66 to -43 dBFS), the opening hit.
+- Peak: -2.4 dBFS (sample peak) at 0.07 s; RMS peak -4.0 dBFS at 0.07 s.
+- Decay: after the hit RMS settles near -11 dBFS and drifts to about -18 dBFS by 4 s. It never falls 20 dB below the peak in the first 4 s, so there is no natural end; the clip must be faded.
+- Chosen segment: `JUMP_START_S = 0.03`, `JUMP_PLAY_S = 2.5`, `JUMP_FADE_MS = 500` (constants in `gate/jumpPlayback.ts`, comment points here). Attack 20 ms (300 ms under reduced motion), fade-out 500 ms, ramps set on a gate-owned gain node.
+- Return_Moment fit: the jumpscare starts at most 800 ms in (`falseCalmMs`), so `jumpscare.ts` passes `maxMs = 3000 - startMs - 100`. The gate plays `min(2500, maxMs, buffer - 0.03 s)` and plays nothing if that is shorter than attack + 300 ms. Worst case ends at 2900 ms after the moment began. Closing the port (end of the moment, early end, hard deadline) stops the source at once.
+
+**Behaviour.** `jumpscare.ts` sets the channel gain, then calls `port.playJump`. The gate plays through the jump channel, which carries the cap and headroom rule, so the cap lives in one place. Silent before the first click (channel not ready), with Sound off, in Gentle (the haunt is not in Gentle's mode list), and when `jumpBuffer()` is null; the visual close-up runs in every case. `start(when, offset, duration)` is called inside the gate on the real context; the restricted context was not changed. Each playback makes a new `AudioBufferSourceNode`.
+
+**Removed from `jumpscare.ts`:** the synthesized pulse (`buildPulseTrain`, `JUMP_SECONDS`, `PEAK`, `whenReady` callback, node tracking). `pulses.ts` keeps its `'jump'` kind: it is a generic pulse kind covered by `pulses.gd07.prop.test.ts` and `spatialPulseArbitraries.ts`, and removing it would change those property tests; it is now unused by production code (open item, not part of 20.3).
+
+**Existing tests repaired** (`ghostHaunts.visual.unit.test.ts`, 2 tests assumed a haunt-made source): the first now asserts the haunt creates no source and releases overlay and channel on end; the second keeps its 20 ms attack and cap assertions and expects no haunt-made source. No assertion on timing or cap was weakened. `fakes.ts`: both fake ports got `playJump: () => false`.
+
+**Run:** `npx tsc -b` clean. By file: `gateCap.p14` 7/7, `gateCap.gd23` 7/7, `gateReturn.gd24` 9/9, `reducedMotion.p15` 10/10, `staticScan.unit` + `assets.gd29.prop` 19/19, `ghostHaunts.unit`, `ghostHaunts.visual.unit` 28/28, `jumpChannel.unit`, `jumpSoundLoader.unit`, `gateReturn.unit`, `gateReturnWiring.unit` all pass. No counterexample found. No new tests (20.4). Not run in a browser: real AAC decode and the audible result are unverified.

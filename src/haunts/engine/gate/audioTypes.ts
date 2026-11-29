@@ -1,6 +1,7 @@
 /** Types and constants shared by the audio adapter files. */
 import type { HauntAudioContext } from '../hauntAudio';
 import type { Unsubscribe } from '../types';
+import type { JumpPlayOptions } from './jumpPlayback';
 
 /** Ramp lengths for a lowered cap and for sound switched off (inside Req 6.13 and 9.2 limits). */
 export const CAP_RAMP_MS = 50;
@@ -37,6 +38,11 @@ export interface AudioChannel {
   currentGain(): number;
   /** Target and end time (context seconds) of the ramp still running, or null if none (or not attached). */
   inFlight(): { readonly target: number; readonly endSec: number } | null;
+  /**
+   * Plays `buffer` once on this channel. False (nothing played) unless this is a jump channel that is
+   * attached and whose context is running. Each call makes a new source node. Stopped by `close()`.
+   */
+  playJump(buffer: AudioBuffer, opts: JumpPlayOptions): boolean;
   /** Disconnects the channel. Safe to call twice. */
   close(): void;
 }
@@ -69,6 +75,11 @@ export interface AudioAdapter {
   isReady(): boolean;
   /** Context clock in seconds; 0 while there is no context. */
   now(): number;
+  /**
+   * Calls `cb` with a decode function bound to the real context, once it exists: at once if it
+   * already does, else when the first gesture creates it. Gate-only; haunts never get it.
+   */
+  onContextReady(cb: (decode: (bytes: ArrayBuffer) => Promise<AudioBuffer>) => void): Unsubscribe;
   /** Called when readiness changes. */
   onReadyChange(cb: (ready: boolean) => void): Unsubscribe;
   dispose(): void;

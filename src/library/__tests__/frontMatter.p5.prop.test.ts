@@ -21,10 +21,10 @@ const FRONT_TOKENS = [
   'copyright-page',
   'imprint',
 ];
-const BACK_TOKENS = ['colophon', 'uncopyright', 'copyright-page'];
+const BACK_TOKENS = ['colophon', 'uncopyright', 'copyright-page', 'endnotes', 'rearnotes', 'footnotes'];
 const FRONT_FILE_NAMES = ['imprint', 'titlepage', 'halftitlepage', 'halftitle', 'toc', 'dedication', 'epigraph', 'frontmatter'];
-const BACK_FILE_NAMES = ['colophon', 'uncopyright'];
-const MATTER_TEXTS = new Set(['imprint', 'contents', 'table of contents', 'colophon', 'uncopyright']);
+const BACK_FILE_NAMES = ['colophon', 'uncopyright', 'endnotes'];
+const MATTER_TEXTS = new Set(['imprint', 'contents', 'table of contents', 'colophon', 'uncopyright', 'endnotes']);
 
 const normText = (s: string): string => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const isMatterText = (s: string): boolean => MATTER_TEXTS.has(normText(s));
@@ -65,7 +65,7 @@ const backSpec = fc.record({
   typed: fc.boolean(),
   token: fc.constantFrom(...BACK_TOKENS),
   name: fc.constantFrom(...BACK_FILE_NAMES),
-  textTitle: fc.constantFrom('Colophon', 'UNCOPYRIGHT', ' colophon '),
+  textTitle: fc.constantFrom('Colophon', 'UNCOPYRIGHT', ' colophon ', 'Endnotes', ' ENDNOTES '),
   viaHeading: fc.boolean(),
   words: smallWordCount,
   variant: keyVariant,
@@ -79,7 +79,7 @@ const storySpec = fc.record({
   variant: keyVariant,
 });
 const extraSpec = fc.record({
-  kind: fc.constantFrom('endnotes', 'afterword', 'appendix'),
+  kind: fc.constantFrom('afterword', 'appendix'),
   words: wordCount,
 });
 
@@ -147,7 +147,7 @@ function assertProp(arb: fc.Arbitrary<Book>, check: (b: Book) => void): number {
 }
 
 describe('Property 5: front-matter detection (library-v2)', () => {
-  it('never drops a story, endnotes, afterword or appendix chapter', () => {
+  it('never drops a story, afterword or appendix chapter', () => {
     const cases = assertProp(bookArb(undefined), (b) => {
       const { start, end } = findStoryRange(b.landmarks, b.chapters);
       b.roles.forEach((r, i) => {

@@ -95,6 +95,25 @@ describe('every bundled catalogue EPUB', () => {
     writeFileSync('/tmp/story-ranges.json', JSON.stringify(rows, null, 2));
     expect(rows).toHaveLength(CATALOGUE.length);
   }, 120_000);
+
+  it('ends before Endnotes in six books; Dracula still ends at "Note"; Jekyll unchanged', async () => {
+    const endnoteBooks = ['frankenstein', 'the-vampire', 'short-fiction', 'jane-eyre', 'treasure-island', 'the-time-machine'];
+    for (const slug of endnoteBooks) {
+      const entry = CATALOGUE.find((c) => c.slug.endsWith(slug));
+      expect(entry, slug).toBeDefined();
+      const book = await loadReal(entry!.epubPath);
+      const end = book.story!.end;
+      expect(book.chapters[end].title, slug).not.toBe('Endnotes');
+      expect(book.chapters[end + 1].title, slug).toBe('Endnotes');
+      expect(book.chapters.slice(end + 1).map((c) => c.title), slug).toEqual(['Endnotes', 'Colophon', 'Uncopyright']);
+    }
+    const dracula = CATALOGUE.find((c) => c.slug.endsWith('dracula'));
+    const d = await loadReal(dracula!.epubPath);
+    expect(d.chapters[d.story!.end].title).toBe('Note');
+    expect(d.story!.end).toBe(31);
+    const j = await loadReal(JEKYLL!.epubPath);
+    expect(j.story).toEqual({ start: 1, end: 10 });
+  }, 120_000);
 });
 
 describe('plain text and books without matter', () => {

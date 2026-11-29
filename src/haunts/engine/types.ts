@@ -110,6 +110,10 @@ export interface Gate {
   refreshVolumeCap(): void;
   /** Create and resume the AudioContext. Called by the first-gesture listener. */
   unlockAudio(): void;
+  /** Start fetching the recorded Jump_Sound (call when a book opens). Never throws; plays nothing. */
+  preloadJumpSound(): void;
+  /** The decoded Jump_Sound, or null while loading or after any failure. */
+  jumpBuffer(): AudioBuffer | null;
   /** Starts a Return_Moment (at most 3000 ms); enables `openReturn`. */
   beginReturnMoment(): void;
   /** Closes every ReturnPort and overlay. `fadeMs` is at most 100. Safe to call twice. */
@@ -127,6 +131,12 @@ export interface GatePort {
    * every mode), then ignores further audio and visual requests. Does not release the port.
    */
   fadeOut(ms: number): void;
+  /**
+   * Plays the gate-owned decoded Jump_Sound once. False and silent unless the port is a jump channel,
+   * not faded or closed, audio is running and the buffer is decoded. The gate enforces the attack
+   * (at least 20 ms), the cap (channel gain) and the end (at most `maxMs`, and a segment of about 2.5 s).
+   */
+  playJump(opts: { attackMs?: number; maxMs: number }): boolean;
   /** Gate-side cleanup: removes layers, disconnects the channel. Safe to call twice. */
   close(): void;
 }

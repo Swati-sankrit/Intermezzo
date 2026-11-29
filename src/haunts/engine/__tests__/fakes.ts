@@ -402,6 +402,7 @@ export function createFakeGate(options: FakeGateOptions = {}): FakeGate {
           for (const cb of readyCallbacks.splice(0)) cb(ctx);
         },
         fadeOuts,
+        playJump: () => false,
         fadeOut(ms) {
           fadeOuts.push(ms);
           calls.push({ type: 'fadeOut', hauntId, ms });
@@ -431,6 +432,8 @@ export function createFakeGate(options: FakeGateOptions = {}): FakeGate {
     },
     refreshVolumeCap: () => void calls.push({ type: 'refreshVolumeCap' }),
     unlockAudio: () => void calls.push({ type: 'unlockAudio' }),
+    preloadJumpSound: () => undefined,
+    jumpBuffer: () => null,
     beginReturnMoment() {
       calls.push({ type: 'beginReturnMoment' });
       gate.returnActive = true;
@@ -450,6 +453,7 @@ export function createFakeGate(options: FakeGateOptions = {}): FakeGate {
       };
       const port: ReturnPort = {
         audio: base,
+        playJump: () => false,
         visual: {
           glow: { setDim: () => undefined, setGutter: () => undefined },
           createLayer: createFakeLayer,

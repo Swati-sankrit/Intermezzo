@@ -37,8 +37,10 @@ Suggested build order (informational only, not a requirement): cover grid with h
 - **First_Visit_State**: The state in which the Profile holds no display name, the default Candle_Colour, and an onboarding-completed flag of false.
 - **Skeleton**: A grey-warm placeholder shape that holds the layout of content while it loads. It is not a spinner.
 - **Front_Matter**: The parts of an EPUB that come before the story: title page, half title, contents, epigraph, dedication, and copyright page.
-- **Front_Matter_Detector**: The pure function that, given an EPUB's landmarks and `epub:type` markers and its ordered chapters, returns the Story_Start.
+- **Back_Matter**: The parts of an EPUB that come after the story: colophon, uncopyright, a copyright page at the end, and endnotes.
+- **Front_Matter_Detector**: The pure function `findStoryRange` that, given an EPUB's landmarks, `epub:type` markers, file names, headings, and ordered chapters, returns the story's first and last chapter indices. It resolves in this order: `bodymatter` landmark, `epub:type` markers, spine file name, then a conservative heading-text fallback.
 - **Story_Start**: The Position (chapter index, paragraph index) of the first paragraph of the story.
+- **Story_End**: The last chapter of the story, before any Back_Matter. Progress and finishing end at its last paragraph.
 - **Reading_Chunk**: One or more consecutive paragraphs of the same chapter, joined in order, that the reader opens with one click.
 - **Chunk_Merger**: The pure function that groups paragraphs of one book into Reading_Chunks.
 - **Data_Model**: The single versioned record that holds the Profile, Shelves, Book_Entries, Positions, per-book Stats, and Daily_Stats. It contains no book text.
@@ -243,6 +245,12 @@ Suggested build order (informational only, not a requirement): cover grid with h
 8. WHERE a book is a plain text file, THE Library_App SHALL apply no Front_Matter detection and SHALL start at the first paragraph, as it does today.
 9. THE Front_Matter_Detector SHALL be a pure function with no DOM access that takes the parsed landmark and marker data and the ordered chapters and returns the Story_Start.
 10. WHEN the Library_App finishes a book, THE Library_App SHALL treat the first story paragraph, not the first Front_Matter paragraph, as the start for progress, as described in Requirement 5.
+11. THE Front_Matter_Detector SHALL resolve matter in this order: the `bodymatter` landmark, then `epub:type` tokens on the chapter body and its direct children, then the spine file name (base name, case-insensitive), then a heading-text fallback, and SHALL use a later source only when an earlier source marked nothing.
+12. WHERE the heading-text fallback applies, THE Front_Matter_Detector SHALL match only an exact matter word (such as "Contents", "Colophon", "Endnotes") in a chapter of 400 words or fewer.
+13. THE Front_Matter_Detector SHALL treat chapters marked `colophon`, `uncopyright`, `endnotes`, `rearnotes`, or `footnotes`, files named `colophon`, `uncopyright`, or `endnotes`, and the heading "Endnotes" as Back_Matter, and SHALL treat a `copyright-page` as Front_Matter at the start of the book and as Back_Matter at the end.
+14. WHEN the Front_Matter_Detector finds Back_Matter at the end of a book, THE Library_App SHALL set the Story_End to the last chapter before it, SHALL count progress from the Story_Start to the Story_End, SHALL finish the book at the last paragraph of the Story_End, and SHALL offer no "Next chapter" into Back_Matter. THE Library_App SHALL keep Back_Matter loaded as later chapters with unchanged chapter indices.
+15. THE Front_Matter_Detector SHALL keep a story chapter that has no matter marker inside the story, including a final chapter titled "Note" such as the last chapter of Dracula.
+16. FOR ALL chapter lists, THE Front_Matter_Detector SHALL return a range with the Story_Start at or before the Story_End, SHALL leave every chapter in place and in order, SHALL place all chapters outside the range in Front_Matter or Back_Matter, and SHALL return the whole book when no marker is found (invariant property).
 
 ### Requirement 10: Reading Chunks
 

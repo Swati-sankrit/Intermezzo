@@ -289,20 +289,25 @@ Pure logic goes in `src/library/` and `src/reader/` with no DOM access. Only `sr
 
 - [x] 13. Front-matter skipping
   - [x] 13.1 Create `src/library/frontMatter.ts` (pure)
-    - `findStoryStart(landmarks, chapters)`: use the `bodymatter` landmark if it matches a chapter. Otherwise treat chapters typed `titlepage`, `halftitle`, `frontmatter`, `toc`, `epigraph`, `dedication`, `copyright-page`, or `imprint` as front matter and start at the first chapter that is not. Otherwise return chapter 0.
-    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.9_
+    - `findStoryRange(landmarks, chapters)` returns inclusive `{ start, end }`; `findStoryStart` wraps it. Order: `bodymatter` landmark, `epub:type`, spine file name, conservative heading-text fallback (exact matter word, 400 words or fewer), then the whole book. Front matter and back matter (colophon, uncopyright, end `copyright-page`) are excluded from the range.
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.9, 9.11, 9.12_
 
   - [x]* 13.2 Write property test for the Front_Matter_Detector
     - **Property 5: Front-matter detection never skips the story and is conservative without markers**
-    - Check that Story_Start is never after the designated story chapter, every chapter before it is marked front matter, and inputs with no landmark or markers return chapter 0.
+    - Check that the range never excludes a story chapter, chapters outside it are marked matter, nothing is dropped and order is kept, and inputs with no landmark or markers return the whole book.
     - **Validates: Requirements 9.3, 9.4, 9.9, 23.2**
     - Report properties added, cases run, and any counterexample.
 
   - [x] 13.3 Extract landmark data and wire the Story_Start
-    - Read `landmarksByType.bodymatter` from epub.js `book.navigation` and spine `epub:type` properties into plain `LandmarkData`. Before relying on the epub.js API, fetch its current documentation.
-    - Keep front matter in the loaded book as earlier chapters, with chapter indices counted from the first chapter. A book with no saved Position opens at the Story_Start. A saved Position is restored without it. Plain text books skip detection.
-    - Progress counts story paragraphs from the Story_Start, and finishing uses the same start.
-    - _Requirements: 9.5, 9.6, 9.7, 9.8, 9.10, 5.6, 5.8_
+    - `src/reader/epubStory.ts` reads the landmarks array from epub.js `book.loaded.navigation` and `epub:type` from the chapter body and its direct children (spine `properties` do not carry it) into plain `LandmarkData`. `Book.story` is stored with uploaded EPUBs.
+    - Front and back matter stay loaded with unchanged indices. No saved Position opens at the Story_Start; a saved Position is restored as is. Plain text skips detection.
+    - Progress and finishing use Story_Start to Story_End, with no "Next chapter" into back matter.
+    - _Requirements: 9.5, 9.6, 9.7, 9.8, 9.10, 9.14, 5.6, 5.8_
+
+  - [x] 13.4 Treat Endnotes as back matter
+    - Add `endnotes`, `rearnotes`, `footnotes` epub:type tokens, the `endnotes` file name, and the exact heading "Endnotes" to the back-matter set. Keep Dracula's "Note" chapter in the story.
+    - Extend the Property 5 generator with endnotes as back matter. Update the catalogue example test so Frankenstein, The Vampire, Short Fiction, Jane Eyre, Treasure Island, and The Time Machine end before their Endnotes and Dracula still ends at "Note". Update the story-range table in `docs/BUILD_LOG.md`.
+    - _Requirements: 9.13, 9.14, 9.15, 9.16_
 
 - [ ] 14. Reading chunks
   - [ ] 14.1 Create `src/library/chunkMerger.ts` (pure)
@@ -608,6 +613,7 @@ Pure logic goes in `src/library/` and `src/reader/` with no DOM access. Only `sr
     {
       "id": 17,
       "tasks": [
+        "13.4",
         "14.3"
       ]
     },

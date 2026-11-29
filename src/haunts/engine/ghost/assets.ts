@@ -7,15 +7,7 @@
 export const GHOST_ASSETS = ['ghost-standing.png', 'ghost-face.png'] as const;
 export type GhostAssetName = (typeof GHOST_ASSETS)[number];
 
-export const HAUNT_SOUNDS = [
-  'footsteps.mp3',
-  'breathing.mp3',
-  'heartbeat.mp3',
-  'creak.mp3',
-  'knock.mp3',
-  'scream.mp3',
-  'drone.mp3',
-] as const;
+export const HAUNT_SOUNDS = ['jumpscare.m4a'] as const;
 export type HauntSoundName = (typeof HAUNT_SOUNDS)[number];
 
 export type AssetKind = 'ghost' | 'sound';

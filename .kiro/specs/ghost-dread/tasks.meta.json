@@ -898,6 +898,91 @@
         "chatSessionId": "sess_d0df0b51-cfbc-42de-9734-7e2716e26c3a",
         "timestamp": 1795569675121
       }
+    ],
+    "20.1 Confirm the audio APIs in current documentation": [
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795852478917
+      },
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795852808299
+      }
+    ],
+    "20.2 Preload and decode `jumpscare.m4a` when a book opens": [
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795852819375
+      },
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795854418482
+      }
+    ],
+    "21.2 Add the README asset row": [
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795852819477
+      },
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795854419491
+      }
+    ],
+    "20.3 Play the decoded buffer as the Jump_Sound in `jumpscare.ts`": [
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795854420127
+      },
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795856251079
+      },
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795856258945
+      },
+      {
+        "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795881925071
+      },
+      {
+        "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795881932233
+      },
+      {
+        "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795882394163
+      },
+      {
+        "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795883627289
+      },
+      {
+        "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795924156531
+      }
+    ],
+    "20.4 Write example tests for the Jump_Sound": [
+      {
+        "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795924156875
+      }
     ]
   }
 }

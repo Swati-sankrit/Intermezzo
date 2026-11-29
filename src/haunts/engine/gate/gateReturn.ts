@@ -134,7 +134,9 @@ export function createReturnHost(deps: ReturnHostDeps): ReturnHost {
       const entry: Entry = { port, rv, closed: false };
       entries.add(entry);
       if (guardFading) guardFade(entry);
-      return { audio: port.audio, visual: rv.visual, close: () => closeEntry(entry) };
+      return {
+        audio: port.audio, visual: rv.visual, playJump: (o) => !entry.closed && port.playJump(o), close: () => closeEntry(entry),
+      };
     },
     dispose() {
       disposed = true;

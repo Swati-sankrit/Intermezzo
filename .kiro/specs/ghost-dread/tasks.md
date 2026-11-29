@@ -540,75 +540,43 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     - A successful `loadImage` shows the image layer; a failed one shows the SVG markup; the Ghost stays outside the Reading_Column while away; Reduced_Motion shows no scale change on the Ghost or the Jumpscare rush; the Rim_Glow checkbox toggles and persists; a full-screen measurement of `ghost-face.png` at Jumpscare scale contains no saturated-red flash claim beyond Property 32's bound
     - _Requirements: 15.4, 15.5, 15.6, 15.8, 15.18_
 
-- [ ] 20. Recorded sounds
-  - [ ] 20.1 Confirm the audio and image APIs in current documentation
-    - Use Context7 or MDN for same-origin `fetch` of a binary asset, `decodeAudioData`, the `HTMLImageElement` `load`/`error` events, and CSS `filter: blur()` and `drop-shadow()`; record findings in `docs/BUILD_LOG.md`
-    - _Requirements: 16.1_
-
-  - [ ] 20.2 Wire `footsteps.ts`, `breathing.ts` and `knock.ts` to recordings with fallback
-    - Each haunt tries `assetLoader.loadSound(name, ctx)` for its own file (`footsteps.mp3`, `breathing.mp3`, `knock.mp3`); on success it plays the decoded buffer in place of `buildPulseTrain`'s output; on failure it keeps the existing generated buffer unchanged
-    - _Requirements: 16.2, 16.3, 16.6, 16.7_
-
-  - [ ] 20.3 Retune the generated footstep fallback
-    - Add a low-pass stage (~180 Hz) for the step's body and a two-pulse heel-toe shape to the `'footstep'` `buildPulseTrain` path, keeping the existing attack and peak bounds
-    - _Requirements: 17.6_
-
-  - [ ] 20.4 Implement `heartbeat.ts` and `creak.ts`
-    - As described in the design's "Mix rules" section: `heartbeat.ts` a layer with level rising with Haunt_Level, `minLevel` 2; `creak.ts` an occasional Event_Sound, `minLevel` 1; both use their recording when it decodes and a generated fallback otherwise
-    - _Requirements: 16.2, 16.3, 16.9, 16.10, 16.11_
-
-  - [ ] 20.5 Wire the Jumpscare's Jump_Sound to `scream.mp3`
-    - `jumpscare.ts` tries `assetLoader.loadSound('scream.mp3', ctx)`; on success it plays the decoded buffer as the Jump_Sound in both Haunt_Modes, with the existing attack and cap rules; on failure it keeps the generated Jump_Sound
-    - _Requirements: 16.4, 16.5, 16.8_
-
-  - [ ]* 20.6 Write unit tests for recorded-sound wiring and the retuned footstep
-    - File: `src/haunts/__tests__/recordedSounds.unit.test.ts`
-    - Each haunt plays the decoded buffer when `loadSound` resolves one, and its unchanged generated buffer when it resolves `null`; the Classic and Nightmare Jump_Sound use the same buffer source; the retuned footstep fallback still satisfies Property 7's attack and peak bounds; `heartbeat.ts` and `creak.ts` satisfy the `Haunt` contract and are skipped by the registry in Gentle
-    - _Requirements: 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.11, 17.6_
-
-- [ ] 21. Mix
-  - [ ] 21.1 Implement `engine/ghost/mix.ts`
-    - `gainToDb`, `hasEventHeadroom`, `EVENT_HEADROOM_DB`
-    - _Requirements: 17.5_
-
-  - [ ] 21.2 Write property tests for the mix functions
-    - Files: `ghost/__tests__/mix.gd33.prop.test.ts`, `ghost/__tests__/mix.gd34.prop.test.ts`
-    - **Property 33: Event headroom holds at every layer combination**
-    - **Property 34: Breath gaps stay silent**
-    - **Validates: Requirements 17.3, 17.5, 11.20, 11.21**
-
-  - [ ] 21.3 Remove the continuous whisper bed in Classic and Nightmare
-    - `whispers.ts`: add `modes: ['gentle']`; confirm Gentle's whisper behaviour and gain constants are unchanged
-    - _Requirements: 17.1, 17.2_
-
-  - [ ] 21.4 Change `breathing.ts` to separate breath pulses
-    - Replace the continuous bandpassed loop with scheduled `buildPulseTrain({ kind: 'breath' })` pulses on the `onTick` port, gated by a breath period so no sample plays in the gap
-    - _Requirements: 17.3_
-
-  - [ ] 21.5 Implement `drone.ts`
-    - Layer, Classic and Nightmare, `minLevel` 2; uses `drone.mp3` when it decodes, else a low generated hum; gain constant set below every event layer's gain constant by at least `EVENT_HEADROOM_DB` once scaled
-    - _Requirements: 17.4_
-
-  - [ ]* 21.6 Write unit tests confirming the mix constants satisfy headroom
-    - File: `src/haunts/__tests__/mix.unit.test.ts`
-    - For each Haunt_Level and each Event_Sound's requested gain against the drone's requested gain, `hasEventHeadroom` returns true once both are scaled by the default cap; the whisper layer is absent from the registry's Classic and Nightmare selection and present in Gentle; the breathing layer's output contains no sample above the noise floor between two scheduled pulses
-    - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5_
-
-  - [ ] 21.7 Report results in `docs/BUILD_LOG.md`
-    - Append a section for tasks 17 to 21: properties 29 to 36, cases run per property, any counterexample with seed and shrunk input, the API findings from 20.1, and the image-preparation outcome from task 18 (matted, or stopped and reported)
+- [ ] 20. Recorded Jump_Sound (simplified: one file, `public/sounds/jumpscare.m4a`)
+  - [x] 20.1 Confirm the audio APIs in current documentation
+    - Use Context7 or MDN for same-origin `fetch` of a binary asset, `decodeAudioData`, and AAC/M4A decoding support in Chrome, Edge, Safari and Firefox; record findings in `docs/BUILD_LOG.md`
+    - _Requirements: 16.1, 16.12_
+  - [x] 20.2 Preload and decode `jumpscare.m4a` when a book opens
+    - Call the existing `assetLoader.loadSound('jumpscare.m4a', ctx)` when a book opens; keep the decoded buffer (or `null`) for the Jumpscare; list only this file in the Asset_Allowlist
+    - _Requirements: 16.1, 16.13, 16.15_
+  - [x] 20.3 Play the decoded buffer as the Jump_Sound in `jumpscare.ts`
+    - Play it through the Safety_Gate jump-sound channel (cap, attack of at least 20 ms, only during a Return_Moment, silent before the first click or with Sound off, never in Gentle); when the buffer is `null` run the visual close-up with no sound and no generated fallback
+    - _Requirements: 16.8, 16.12, 16.14_
+  - [-] 20.4 Write example tests for the Jump_Sound
+    - File: `src/haunts/__tests__/jumpSound.unit.test.ts`
+    - The sound plays only during the Return_Moment in Classic and Nightmare; Gentle plays nothing; nothing plays before the first click; a failed load or decode gives a silent Jumpscare with the visual still shown; the existing gate property tests still pass; no new property tests
+    - _Requirements: 16.8, 16.12, 16.13, 16.14_
+- [ ] 21. Mix (simplified)
+  - [ ] 21.1 Remove the continuous drone and loud or dense synthesized layers
+    - Do not add `drone.ts` (none exists today). Remove `breathing.ts` (continuous band-passed noise loop, gain 0.3 to 0.5) and take `whispers.ts` (continuous noise loop, gain up to 0.18) out of Classic and Nightmare, leaving its Gentle behaviour unchanged. Keep `footsteps.ts` (sparse step pulses) and `knock.ts` (one event at level 3). Update registry tests that list these haunts
+    - _Requirements: 17.1, 17.2, 17.8, 17.9, 17.10_
+  - [x] 21.2 Add the README asset row
+    - Add `public/sounds/jumpscare.m4a` with source and licence "TODO: confirm"; tech rule requires CC0 or the project's own work, so this is an open item to confirm before release
+    - _Requirements: 16.15_
+  - [ ] 21.3 Report results in `docs/BUILD_LOG.md`
+    - Append a section for tasks 17 to 21: properties 29 to 36 that remain, cases run, any counterexample with seed and shrunk input, the API findings from 20.1, the image-preparation outcome from task 18, and the open licence item
     - _Requirements: none (testing rule)_
-
 - [ ] 22. Checkpoint A2 - Assets, images, sounds and mix complete
-  - Run `npx vitest --run`, `npm run lint` and `npm run build`. Ensure all tests pass, ask the user if questions arise. Remind the user of the manual checks: view both ghost images at every Ghost_Distance step and at Jumpscare scale in Classic and Nightmare, with and without Reduced_Motion; listen to footsteps, breathing, knock, heartbeat, creak and the scream with recordings present and with each one temporarily renamed to hear its generated fallback, at the default and maximum Volume_Cap, with headphones and speakers; confirm the drone is audible but clearly quieter than the event sounds at Haunt_Level 3; toggle the Rim_Glow control with the keyboard; and revisit the image preparation open item from task 18 if it was not resolved.
+  - Run `npx vitest --run`, `npm run lint` and `npm run build`. Ensure all tests pass, ask the user if questions arise. Remind the user of the manual checks: view both ghost images at every Ghost_Distance step and at Jumpscare scale in Classic and Nightmare, with and without Reduced_Motion; listen to the jumpscare recording at the default and maximum Volume_Cap, and with the file temporarily renamed to confirm the Jumpscare runs silently; toggle the Rim_Glow control with the keyboard; and revisit the image preparation open item from task 18 if it was not resolved.
 
 ## Notes
 
 - Only the taunts sub-tasks (14.1 to 14.6) and the sub-tasks postfixed with `*` in tasks 17 to 21 are optional. Property tests, unit tests and static scans for everything else are required, as the workspace testing rule demands.
 - Each task references specific requirements for traceability. Checkpoints 7, 13 and 22 close the phases. Checkpoint 16 is the final checkpoint for tasks 1 to 16; checkpoint 22 is the final checkpoint for the assets, images, sounds and mix amendment (tasks 17 to 21).
-- Properties 14 and 15 of the haunt-feature spec (`reducedMotion.p15`, `gateCap.p14`) iterate the registry, so they cover each new haunt file as it is added, including `heartbeat.ts`, `creak.ts` and `drone.ts`.
-- A new ghost, layer or return effect after this plan is one new file in `src/haunts/`; the engine is edited once, in task 5.8, to read `role`, `modes`, `minLevel`, `span`, `begin` and `end`. `heartbeat.ts`, `creak.ts` and `drone.ts` need no further engine edit.
+- Properties 14 and 15 of the haunt-feature spec (`reducedMotion.p15`, `gateCap.p14`) iterate the registry, so they cover each new haunt file as it is added.
+- A new ghost, layer or return effect after this plan is one new file in `src/haunts/`; the engine is edited once, in task 5.8, to read `role`, `modes`, `minLevel`, `span`, `begin` and `end`.
 - Task 18 (image preparation) may stop and report instead of completing its matte sub-task (18.3), per its own instructions. The remaining tasks in 18 to 22 proceed with the images as opaque rectangles when that happens, as the design's "Known open issue" describes.
 - Properties are numbered 1 to 36 across the whole spec; properties 29 to 36 belong to tasks 17 to 21.
+
+- Old tasks 20 and 21 (other recordings, `drone.ts`, and the mix/headroom property tests, Properties 33 and 34) were dropped at the user's request and replaced by the simplified tasks 20 and 21 above.
 
 ## Task Dependency Graph
 
@@ -630,12 +598,12 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     { "id": 12, "tasks": ["17.1", "18.1"] },
     { "id": 13, "tasks": ["17.2", "17.3", "18.2"] },
     { "id": 14, "tasks": ["17.4", "18.3"] },
-    { "id": 15, "tasks": ["17.5", "18.4", "19.1", "19.3", "20.1", "21.1"] },
-    { "id": 16, "tasks": ["18.5", "19.2", "19.4", "19.5", "20.3", "21.2", "21.3"] },
-    { "id": 17, "tasks": ["19.6", "19.7", "19.9", "20.2", "20.4", "21.4", "21.5"] },
-    { "id": 18, "tasks": ["19.8", "19.10", "19.11", "20.5"] },
-    { "id": 19, "tasks": ["19.12", "20.6", "21.6"] },
-    { "id": 20, "tasks": ["21.7"] },
+    { "id": 15, "tasks": ["17.5", "18.4", "19.1", "19.3", "20.1", "21.1", "21.2"] },
+    { "id": 16, "tasks": ["18.5", "19.2", "19.4", "19.5"] },
+    { "id": 17, "tasks": ["19.6", "19.7", "19.9", "20.2"] },
+    { "id": 18, "tasks": ["19.8", "19.10", "19.11", "20.3"] },
+    { "id": 19, "tasks": ["19.12", "20.4"] },
+    { "id": 20, "tasks": ["21.3"] },
     { "id": 21, "tasks": ["8.1", "9.1", "10.1"] },
     { "id": 22, "tasks": ["8.2", "8.3", "9.2", "10.2", "10.3", "10.4", "11.1", "11.2"] },
     { "id": 23, "tasks": ["8.4", "8.5", "9.5", "10.6", "11.3"] },

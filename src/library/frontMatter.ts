@@ -28,7 +28,14 @@ const FRONT_TYPES = new Set([
   'copyright-page',
   'imprint',
 ]);
-const BACK_TYPES = new Set(['colophon', 'uncopyright', 'copyright-page']);
+const BACK_TYPES = new Set([
+  'colophon',
+  'uncopyright',
+  'copyright-page',
+  'endnotes',
+  'rearnotes',
+  'footnotes',
+]);
 // Tokens that mark a real story chapter; these always win over matter tokens.
 const STORY_TYPES = new Set(['bodymatter', 'chapter', 'part', 'prologue', 'epilogue']);
 
@@ -42,10 +49,10 @@ const FRONT_NAMES = new Set([
   'epigraph',
   'frontmatter',
 ]);
-const BACK_NAMES = new Set(['colophon', 'uncopyright']);
+const BACK_NAMES = new Set(['colophon', 'uncopyright', 'endnotes']);
 
 const FRONT_TEXTS = new Set(['imprint', 'contents', 'table of contents']);
-const BACK_TEXTS = new Set(['colophon', 'uncopyright']);
+const BACK_TEXTS = new Set(['colophon', 'uncopyright', 'endnotes']);
 const TEXT_MAX_WORDS = 400;
 
 interface Kind {

@@ -9,6 +9,7 @@
 import { applyGain, attach, buildGraph, newRecord, type ChannelRecord, type Graph } from './audioGraph';
 import { valueAt } from './gainSchedule';
 import type { AudioAdapter, AudioAdapterDeps, UnlockEvent } from './audioTypes';
+import { startJumpPlayback } from './jumpPlayback';
 
 export { CAP_RAMP_MS, SOUND_OFF_RAMP_MS, LIMITER } from './audioTypes';
 export type {
@@ -24,6 +25,22 @@ export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
   let disposed = false;
   const channels = new Set<ChannelRecord>();
   const readyListeners = new Set<(ready: boolean) => void>();
+  const contextListeners = new Set<(decode: (bytes: ArrayBuffer) => Promise<AudioBuffer>) => void>();
+
+  function decodeOnGraph(bytes: ArrayBuffer): Promise<AudioBuffer> {
+    return graph === null ? Promise.reject(new Error('no audio context')) : graph.ctx.decodeAudioData(bytes);
+  }
+
+  function announceContext(): void {
+    for (const cb of [...contextListeners]) {
+      contextListeners.delete(cb);
+      try {
+        cb(decodeOnGraph);
+      } catch (e) {
+        deps.warn?.(`audio context callback threw: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
 
   function fireWaiters(): void {
     for (const rec of [...channels]) {
@@ -63,6 +80,7 @@ export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
     }
     if (graph === null) return; // cannot be created: stay quiet, try on a later gesture
     const g = graph;
+    announceContext();
     for (const rec of channels) if (rec.node === null) attach(g, rec);
     if (g.ctx.state === 'running') {
       checkState();
@@ -93,6 +111,8 @@ export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
       const rec = newRecord(jumpSound);
       channels.add(rec);
       if (graph !== null) attach(graph, rec);
+      let jumpPlayed = false;
+      let stopJump: (() => void) | null = null;
       return {
         jumpSound,
         whenReady(cb) {
@@ -115,8 +135,20 @@ export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
           if (!(graph.ctx.currentTime < rec.sched.endTime)) return null;
           return { target: rec.sched.target, endSec: rec.sched.endTime };
         },
+        playJump(buffer, opts) {
+          // One playback per channel; a channel lives for one Return_Moment.
+          if (rec.closed || jumpPlayed || !rec.jump || !ready || graph === null || rec.node === null) return false;
+          jumpPlayed = true;
+          try {
+            stopJump = startJumpPlayback(graph.ctx, rec.node, buffer, opts);
+          } catch (e) {
+            deps.warn?.(`jump sound failed: ${e instanceof Error ? e.message : String(e)}`);
+          }
+          return stopJump !== null;
+        },
         close() {
           if (rec.closed) return;
+          stopJump?.();
           rec.closed = true;
           rec.waiters.clear();
           rec.pending = null;
@@ -136,6 +168,15 @@ export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
     unlock,
     isReady: () => ready,
     now: () => (graph === null ? 0 : graph.ctx.currentTime),
+    onContextReady(cb) {
+      if (disposed) return () => {};
+      if (graph !== null) {
+        cb(decodeOnGraph);
+        return () => {};
+      }
+      contextListeners.add(cb);
+      return () => void contextListeners.delete(cb);
+    },
     onReadyChange(cb) {
       readyListeners.add(cb);
       return () => void readyListeners.delete(cb);
@@ -145,6 +186,7 @@ export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
       disposed = true;
       disarm();
       readyListeners.clear();
+      contextListeners.clear();
       for (const rec of [...channels]) rec.waiters.clear();
       if (graph !== null) {
         graph.ctx.removeEventListener('statechange', checkState);

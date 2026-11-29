@@ -838,27 +838,22 @@ rimGlow: 'rod_haunt_rim_glow',
 
 `parseSettings` reads it as `'true'`/`'false'` with any other value defaulting to `true`, the same pattern as `sound`. `HauntControl` gains a labelled checkbox ("Ghost outline") beside the mode and sound controls, keyboard-reachable with a visible focus ring, that calls `settings.set({ rimGlow })` (Req 15.15).
 
-### Mix rules (`ghost/mix.ts`, `heartbeat.ts`, `creak.ts`)
+### Recorded Jump_Sound and mix (simplified)
 
-```ts
-export const EVENT_HEADROOM_DB = 6;
-/** Pure. True when `eventPeakDb` is at least EVENT_HEADROOM_DB above `continuousDb`, and `eventPeakDb <= capDb`. */
-export function hasEventHeadroom(eventPeakDb: number, continuousDb: number, capDb: number): boolean;
-/** Pure. Converts a linear gain in (0, 1] to dB; 0 or less maps to -Infinity. */
-export function gainToDb(gain: number): number;
-```
+Only one recording is used: `public/sounds/jumpscare.m4a` (Req 16.12). The Asset_Allowlist lists it as the only Haunt_Sound. When a book opens, the existing `assetLoader.loadSound('jumpscare.m4a', ctx)` fetches (same origin) and decodes it with `decodeAudioData`, and the buffer is kept for the Jumpscare (Req 16.13). `jumpscare.ts` plays that buffer through the Safety_Gate jump-sound channel: attack of at least 20 ms, gain at or below the Volume_Cap, only during a Return_Moment, only after the first click and while Sound is on, never in Gentle. If the load or decode fails, the buffer is `null` and the Jumpscare runs its visual close-up silently; no generated Jump_Sound remains (Req 16.14). M4A decoding support in each browser is confirmed in task 20.1. The file's licence is "TODO: confirm" in the README (Req 16.15).
 
-6 dB is chosen because it is the smallest step a listener reliably hears as "louder, not just different" against a steady bed, and it is small enough that the drone (already the quietest layer by its own gain budget) never has to be silenced to make room for an event; a bigger headroom (10 to 12 dB, the usual broadcast-ducking figure) would force the drone's gain so low under the cap that it stopped reading as a layer at all when an event played continuously, as it can at Haunt_Level 3. `hasEventHeadroom` is checked in the property test against the gains `footsteps.ts`, `breathing.ts`, `knock.ts`, `heartbeat.ts`, `creak.ts` and the new `drone.ts` request, not enforced by a new gate rule: the existing cap and scaling already bound every channel, and this function only confirms the chosen per-layer gain constants keep the headroom once scaled.
+Synthesized layers found in `src/haunts/` today:
 
-Whispers stop being a Continuous_Layer in Classic and Nightmare (Req 17.1): `whispers.ts` gains `modes: ['gentle']`, so `selectByMode` (task 5, already mode-aware) excludes it from Classic and Nightmare without an engine edit; Gentle keeps today's whisper behaviour unchanged (Req 17.2), because Gentle's `modes` list and gain constants are untouched.
+| Layer | Kind | Decision |
+| --- | --- | --- |
+| `footsteps.ts` | Looping 4-step pulse train, positioned, sparse | Keep |
+| `knock.ts` | One-shot, three knocks, level 3 | Keep |
+| `breathing.ts` | Continuous band-passed noise loop, gain 0.3 to 0.5 | Remove (Req 17.9) |
+| `whispers.ts` | Continuous noise loop, gain up to 0.18 | Remove from Classic and Nightmare; unchanged in Gentle (Req 17.1, 17.2) |
+| `candle.ts`, `ghostFigure.ts` | Visual only | Unchanged |
+| `drone.ts` | Does not exist | Not added (Req 17.8) |
 
-`breathing.ts` changes from one continuous bandpassed noise loop to a scheduled sequence of short breath-pulse buffers (`buildPulseTrain({ kind: 'breath' })`, already pulse-shaped) separated by scheduled silence, using the existing `onTick` port (Req 17.3): each tick checks the elapsed time against a breath period and starts the next pulse only when the gap has elapsed, so no sample plays between pulses above the noise floor (Req 11.21).
-
-`drone.ts` is a new layer, `role: 'layer'`, `modes: ['classic', 'nightmare']`, `minLevel: 2`, using the `HAUNT_SOUNDS` entry `drone.mp3` when it decodes and a low generated hum otherwise, at a fixed gain constant set below every event layer's gain constant by at least `EVENT_HEADROOM_DB` once both are scaled by the same cap (Req 17.4).
-
-`heartbeat.ts` (new layer, `role: 'layer'`, `modes: ['classic', 'nightmare']`, `minLevel: 2`) uses `heartbeat.mp3` when present, else a generated low double-thump pulse; its requested gain rises with `HauntLevel` the same way `breathing.ts`'s does (Req 16.9). `creak.ts` (new layer, `role: 'layer'`, `modes: ['classic', 'nightmare']`, `minLevel: 1`) uses `creak.mp3` when present, else a generated single creak pulse, scheduled once per look-away at a random delay rather than looping, matching the Event_Sound shape of `knock.ts` rather than a Continuous_Layer (Req 16.10). Both are one file each in `src/haunts/`, read by the existing registry and engine with no further edit (Req 16.11), the same contract `footsteps.ts` and `knock.ts` already use.
-
-`footsteps.ts`'s generated fallback (used when `footsteps.mp3` is absent or fails to decode) is retuned rather than redesigned: the existing `buildPulseTrain` call for the `'footstep'` kind gains a lower-frequency biquad low-pass stage (around 180 Hz, under the current bandpass-only chain) for the step's body, and the single pulse per step becomes two pulses close together (`heel`, quieter and first, then `toe`, the existing pulse), both still built by the pure `buildPulseTrain` function so the attack and peak bounds of Property 7 continue to apply unchanged (Req 17.6).
+`mix.ts`, `heartbeat.ts`, `creak.ts`, the other recordings (`scream.mp3`, `drone.mp3` and so on), the headroom function and Properties 33 and 34 are dropped; earlier mentions of them in this document are superseded. The existing gate property tests (cap and attack) still cover the Jump_Sound channel. Tests for this part are examples only (task 20.4): sound plays only in the Return_Moment in Classic and Nightmare, Gentle is silent, nothing plays before the first click, and a failed load gives a silent Jumpscare.
 
 ### Amendments to the haunt-feature spec (Req 13)
 

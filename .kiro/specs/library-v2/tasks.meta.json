@@ -895,6 +895,18 @@
         "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
         "timestamp": 1795847209887
       }
+    ],
+    "13.4 Treat Endnotes as back matter": [
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795852347962
+      },
+      {
+        "executionId": "c1e54803-4f6d-4f2b-b594-bd01cdf7b540",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795852654546
+      }
     ]
   }
 }

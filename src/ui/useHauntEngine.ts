@@ -62,6 +62,8 @@ export function useHauntEngine(
     });
     gate.setSoundEnabled(getHauntSettingsStore().get().sound);
     gateRef.current = gate;
+    // A book is open: fetch the recorded jump sound now, so it plays without delay later.
+    gate.preloadJumpSound();
     const engine = createHauntEngine({
       subscribeSignal,
       haunts,

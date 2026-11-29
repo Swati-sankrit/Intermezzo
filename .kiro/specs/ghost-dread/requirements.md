@@ -305,8 +305,8 @@ Assumptions:
 17. FOR ALL Ghost_Distance steps and side-region sizes, THE Image_Layer transform function SHALL return a scale and a position that keep the Image_Layer's rendered bounds within the side region, and SHALL return a strictly larger scale for a higher step than for a lower step.
 18. FOR ALL file names, THE Asset_Allowlist lookup function SHALL accept exactly the file names listed in the Asset_Allowlist and SHALL reject every other string, including a string that differs only by case, by an added path segment, or by a query string.
 19. FOR ALL scales at or below the largest permitted on-screen scale, THE Red_Coverage function for `ghost-face.png` SHALL return a value at or below the bound of requirement 15 criterion 6.
-20. FOR ALL Event_Sound and Continuous_Layer gain combinations, THE Event_Headroom function SHALL return true only when the Event_Sound's peak level is at least 6 dB above the combined Continuous_Layer level, and SHALL keep the Event_Sound's level at or below the Volume_Cap.
-21. FOR ALL Breathing_Layer pulse schedules, THE gap between one breath pulse and the next SHALL contain no sample above the layer's noise floor.
+20. [SUPERSEDED by 17.8 to 17.10] FOR ALL Event_Sound and Continuous_Layer gain combinations, THE Event_Headroom function SHALL return true only when the Event_Sound's peak level is at least 6 dB above the combined Continuous_Layer level, and SHALL keep the Event_Sound's level at or below the Volume_Cap.
+21. [SUPERSEDED by 17.8 to 17.10] FOR ALL Breathing_Layer pulse schedules, THE gap between one breath pulse and the next SHALL contain no sample above the layer's noise floor.
 22. FOR ALL Ghost_Asset load outcomes, THE Ghost_Figure_Layer SHALL show the Image_Layer when the load and decode succeed, and SHALL show the SVG fallback when and only when the load or the decode fails.
 23. FOR ALL values of the Rim_Glow user setting, saving the setting and reading it back SHALL return the same value (round-trip property).
 
@@ -358,7 +358,7 @@ Assumptions:
 4. THE Haunt_Engine SHALL contain no literal `http://` or `https://` URL pointing at a Ghost_Asset or a Haunt_Sound.
 5. THE Haunt_Sound files SHALL contain no speech and no lyrics.
 6. WHERE a Ghost_Asset or a Haunt_Sound is added to the repository, THE README SHALL list that file with its source and its licence.
-7. THE Haunt_Engine SHALL load every Ghost_Asset as a PNG or WebP file and every Haunt_Sound as an MP3 file, with no other media file type bundled under `public/ghosts/` or `public/sounds/`.
+7. THE Haunt_Engine SHALL load every Ghost_Asset as a PNG or WebP file and every Haunt_Sound as an MP3 file (amended by 16.15: the one Haunt_Sound is an M4A file), with no other media file type bundled under `public/ghosts/` or `public/sounds/`.
 
 ### Requirement 15: Ghost images
 
@@ -393,16 +393,20 @@ Assumptions:
 #### Acceptance Criteria
 
 1. THE Asset_Loader SHALL decode a Haunt_Sound from `public/sounds/` using a same-origin `fetch` followed by `decodeAudioData` into a buffer usable by the Restricted_Audio_Context.
-2. WHERE a Haunt_Sound recording for footsteps, breathing, knock, heartbeat, or creak is present and decodes without error, THE corresponding haunt SHALL play that recording in place of its generated fallback.
-3. IF a Haunt_Sound recording is missing, fails to fetch, or fails to decode, THEN THE corresponding haunt SHALL play its generated fallback sound, with no error shown to the reader during reading.
-4. THE Jumpscare SHALL play the Haunt_Sound `scream.mp3` as its Jump_Sound WHERE that recording is present and decodes without error, and SHALL play its generated fallback otherwise.
-5. WHEN the Classic Jumpscare plays its Jump_Sound, THE Jumpscare SHALL play the same `scream.mp3` recording (or the same generated fallback) used by the Nightmare Jumpscare, scaled to the same Volume_Cap rules, so the two Haunt_Modes differ only in the visual rush and the Jumpscare frequency.
+2. [SUPERSEDED by 16.12 to 16.15] WHERE a Haunt_Sound recording for footsteps, breathing, knock, heartbeat, or creak is present and decodes without error, THE corresponding haunt SHALL play that recording in place of its generated fallback.
+3. [SUPERSEDED by 16.12 to 16.15] IF a Haunt_Sound recording is missing, fails to fetch, or fails to decode, THEN THE corresponding haunt SHALL play its generated fallback sound, with no error shown to the reader during reading.
+4. [SUPERSEDED by 16.12 to 16.15] THE Jumpscare SHALL play the Haunt_Sound `scream.mp3` as its Jump_Sound WHERE that recording is present and decodes without error, and SHALL play its generated fallback otherwise.
+5. [SUPERSEDED by 16.12 to 16.15] WHEN the Classic Jumpscare plays its Jump_Sound, THE Jumpscare SHALL play the same `scream.mp3` recording (or the same generated fallback) used by the Nightmare Jumpscare, scaled to the same Volume_Cap rules, so the two Haunt_Modes differ only in the visual rush and the Jumpscare frequency.
 6. THE Haunt_Sound playback for every Event_Sound and every Continuous_Layer SHALL stay at or below the Volume_Cap at every instant, through the Safety_Gate.
 7. THE Haunt_Sound pulse within a running layer SHALL have an attack of at least 20 ms and SHALL never exceed that layer's current gain target.
-8. THE Jump_Sound built from a Haunt_Sound recording SHALL play only during a Return_Moment, with the same attack and cap rules as the generated Jump_Sound.
-9. WHERE a heartbeat Haunt_Sound is present, THE heartbeat haunt SHALL play in Classic and Nightmare only, starting at a Haunt_Level of 2 or higher, with its level rising as the Haunt_Level rises.
-10. WHERE a creak Haunt_Sound is present, THE creak haunt SHALL play in Classic and Nightmare only, starting at a Haunt_Level of 1 or higher, as an occasional Event_Sound rather than a Continuous_Layer.
-11. THE heartbeat and creak haunts SHALL each be one file in `src/haunts/`, requiring no edit to the engine to add.
+8. THE Jump_Sound built from a Haunt_Sound recording (now `jumpscare.m4a`, see 16.12) SHALL play only during a Return_Moment, with the same attack and cap rules as the generated Jump_Sound.
+9. [SUPERSEDED by 16.12 to 16.15] WHERE a heartbeat Haunt_Sound is present, THE heartbeat haunt SHALL play in Classic and Nightmare only, starting at a Haunt_Level of 2 or higher, with its level rising as the Haunt_Level rises.
+10. [SUPERSEDED by 16.12 to 16.15] WHERE a creak Haunt_Sound is present, THE creak haunt SHALL play in Classic and Nightmare only, starting at a Haunt_Level of 1 or higher, as an occasional Event_Sound rather than a Continuous_Layer.
+11. [SUPERSEDED by 16.12 to 16.15] THE heartbeat and creak haunts SHALL each be one file in `src/haunts/`, requiring no edit to the engine to add.
+12. THE Jumpscare SHALL play the recorded file `public/sounds/jumpscare.m4a` as its Jump_Sound in Classic and Nightmare, through the Safety_Gate jump-sound channel, with an attack of at least 20 ms, a gain at or below the Volume_Cap, only during a Return_Moment, only after the Audio_Unlock and while the Sound_Setting is on, and never in Gentle. No other recorded sound file is required: footsteps, breathing, knock, heartbeat, creak, scream and drone recordings are dropped.
+13. WHEN a book opens, THE Asset_Loader SHALL fetch and decode `jumpscare.m4a` so that the Jump_Sound starts without a load delay.
+14. IF `jumpscare.m4a` fails to fetch or to decode, THEN THE Jumpscare SHALL still run its visual close-up with no sound and with no generated fallback Jump_Sound, and SHALL show no error to the reader during reading.
+15. THE Asset_Allowlist SHALL list `jumpscare.m4a` as its only Haunt_Sound, and the README SHALL list the file with its source and licence; the licence is "TODO: confirm" and SHALL be confirmed as CC0 or the project's own work before release (open item, tech rule).
 
 ### Requirement 17: Sound mix
 
@@ -412,8 +416,11 @@ Assumptions:
 
 1. WHILE the Haunt_Mode is Classic or Nightmare, THE Haunt_Engine SHALL play no Continuous_Layer of whispers.
 2. WHERE the Haunt_Mode is Gentle, THE Haunt_Engine SHALL play the whisper layer exactly as it already plays before this amendment.
-3. WHILE the Breathing_Layer plays, THE Breathing_Layer SHALL play separate breath pulses with silence between them, and SHALL NOT play as a Continuous_Layer.
-4. WHILE the Haunt_Level is 2 or higher AND the Haunt_Mode is Classic or Nightmare, THE Haunt_Engine MAY play a low drone Continuous_Layer at a gain lower than every Event_Sound's layer target.
-5. FOR EVERY Event_Sound, WHILE that Event_Sound plays at the same instant as one or more Continuous_Layers, THE Haunt_Engine SHALL keep the Event_Sound's peak level at least 6 dB above the combined level of the Continuous_Layers at that instant, while the Event_Sound's level stays at or below the Volume_Cap.
-6. THE footsteps haunt SHALL play a footstep sound whose generated fallback has a lower-frequency body component and a two-part heel-toe pulse shape, so that the fallback is not thinner, in its low-frequency content, than the recorded footstep sound.
+3. [SUPERSEDED by 17.8 to 17.10] WHILE the Breathing_Layer plays, THE Breathing_Layer SHALL play separate breath pulses with silence between them, and SHALL NOT play as a Continuous_Layer.
+4. [SUPERSEDED by 17.8 to 17.10] WHILE the Haunt_Level is 2 or higher AND the Haunt_Mode is Classic or Nightmare, THE Haunt_Engine MAY play a low drone Continuous_Layer at a gain lower than every Event_Sound's layer target.
+5. [SUPERSEDED by 17.8 to 17.10] FOR EVERY Event_Sound, WHILE that Event_Sound plays at the same instant as one or more Continuous_Layers, THE Haunt_Engine SHALL keep the Event_Sound's peak level at least 6 dB above the combined level of the Continuous_Layers at that instant, while the Event_Sound's level stays at or below the Volume_Cap.
+6. [SUPERSEDED by 17.8 to 17.10] THE footsteps haunt SHALL play a footstep sound whose generated fallback has a lower-frequency body component and a two-part heel-toe pulse shape, so that the fallback is not thinner, in its low-frequency content, than the recorded footstep sound.
 7. THE Haunt_Engine SHALL keep the rules of Requirement 9 (Safety rules for every effect) unchanged for every sound introduced by this amendment.
+8. THE Haunt_Engine SHALL play no continuous synthesized drone and no continuous whisper bed in Classic or Nightmare.
+9. THE Haunt_Engine SHALL remove the continuous synthesized breathing loop in Classic and Nightmare, because its band-passed noise loop is dense and runs without gaps.
+10. WHILE the Haunt_Mode is Classic or Nightmare, THE Haunt_Engine SHALL keep only the synthesized footsteps layer (a sparse, positioned step pulse train) and the synthesized knock (one event at Haunt_Level 3), and SHALL leave the Gentle whisper layer unchanged in Gentle.

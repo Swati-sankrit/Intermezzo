@@ -1,9 +1,5 @@
 import { GHOST_IMAGE_GEOMETRY } from './engine/ghost/imageFit';
-import { buildPulseTrain } from './engine/ghost/pulses';
-import type {
-  HauntAudioContext, HauntBufferSource, HauntMode, HauntNode, ReturnPlan, ReturnPort, Unsubscribe,
-  VisualLayer,
-} from './engine/types';
+import type { HauntMode, ReturnPlan, ReturnPort, VisualLayer } from './engine/types';
 
 export const id = 'jumpscare';
 export const name = 'The ghost lunges';
@@ -21,40 +17,22 @@ const CLASSIC_STEP = 3;
 const FULL_FADE_IN_MS = 40;
 /** Slowest-allowed fade under reduced motion; the gate also enforces this floor. */
 const REDUCED_FADE_MIN_MS = 1000;
-/** Jump pulse: one hit, about half a second long. */
-const JUMP_SECONDS = 0.6;
-/** Pulse attack. 20 ms is the shortest allowed; reduced motion uses the slow attack the gate plans. */
+/** The Return_Moment lasts at most this long (haunt-safety). */
+const RETURN_MAX_MS = 3000;
+/** The sound must end this long before the Return_Moment does, so its fade finishes inside it. */
+const END_MARGIN_MS = 100;
+/** Sound attack. 20 ms is the shortest allowed; reduced motion uses the slow attack the gate plans. */
 const FULL_ATTACK_MS = 20;
 const REDUCED_ATTACK_MS = 300;
 /** Below 1. The gate applies the volume cap and the headroom rule on top. */
-const PEAK = 0.9;
 const GAIN = 0.9;
 
 let port: ReturnPort | null = null;
 let overlay: VisualLayer | null = null;
-let cancelReady: Unsubscribe | null = null;
-let nodes: HauntNode[] = [];
-let source: HauntBufferSource | null = null;
 
 export function span(plan: ReturnPlan): { startMs: number; endMs: number } | null {
   const j = plan.jumpscare;
   return j === null ? null : { startMs: j.startMs, endMs: j.startMs + j.durationMs };
-}
-
-function playJump(ctx: HauntAudioContext, reduced: boolean): void {
-  const samples = buildPulseTrain(ctx.sampleRate, JUMP_SECONDS, {
-    kind: 'jump', pulsesPerLoop: 1, attackMs: reduced ? REDUCED_ATTACK_MS : FULL_ATTACK_MS, peak: PEAK,
-  });
-  const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-  buffer.getChannelData(0).set(samples);
-
-  const src = ctx.createBufferSource();
-  nodes.push(src);
-  src.buffer = buffer;
-  src.loop = false;
-  src.connect(ctx.input);
-  src.start(ctx.currentTime);
-  source = src;
 }
 
 export function begin(plan: ReturnPlan, p: ReturnPort, mode?: HauntMode): void {
@@ -70,18 +48,14 @@ export function begin(plan: ReturnPlan, p: ReturnPort, mode?: HauntMode): void {
   overlay.setLabel(LABEL);
   overlay.setOpacity(1, reduced ? Math.max(REDUCED_FADE_MIN_MS, j.durationMs) : FULL_FADE_IN_MS);
 
-  // With sound off and audio unlocked a source still starts, but the channel gain is 0, so nothing is audible.
+  // The gate plays the recorded Jump_Sound (cap, attack and fade included). It plays nothing when audio
+  // is not unlocked, Sound is off or the file did not load; the close-up above still shows.
+  // The sound has to end inside the Return_Moment, which began `j.startMs` ago.
   p.audio.setGain(GAIN);
-  cancelReady = p.audio.whenReady((ctx) => playJump(ctx, reduced));
+  p.playJump({ attackMs: reduced ? REDUCED_ATTACK_MS : FULL_ATTACK_MS, maxMs: RETURN_MAX_MS - j.startMs - END_MARGIN_MS });
 }
 
 export function end(): void {
-  cancelReady?.();
-  cancelReady = null;
-  source?.stop();
-  for (const n of nodes) n.disconnect();
-  nodes = [];
-  source = null;
   overlay?.remove();
   overlay = null;
   port?.close();

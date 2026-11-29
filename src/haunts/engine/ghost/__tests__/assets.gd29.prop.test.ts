@@ -5,18 +5,10 @@ import * as fc from 'fast-check';
 import { GHOST_ASSETS, HAUNT_SOUNDS, assetUrl, isAllowedAsset } from '../assets';
 
 const GHOSTS = ['ghost-standing.png', 'ghost-face.png'];
-const SOUNDS = [
-  'footsteps.mp3',
-  'breathing.mp3',
-  'heartbeat.mp3',
-  'creak.mp3',
-  'knock.mp3',
-  'scream.mp3',
-  'drone.mp3',
-];
+const SOUNDS = ['jumpscare.m4a'];
 
 describe('Property 29: asset allowlist', () => {
-  it('resolves each of the nine names to its exact path', () => {
+  it('resolves each of the three names to its exact path', () => {
     for (const name of GHOSTS) {
       expect(assetUrl('ghost', name)).toBe(`/ghosts/${name}`);
       expect(isAllowedAsset(name, GHOST_ASSETS)).toBe(true);

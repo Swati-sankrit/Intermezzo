@@ -17,6 +17,7 @@ import type { PortRecord } from './portRecord';
 import { allocateFlashRates, parseVolumeCap, planFadeOut } from './plan';
 import { createPortTicks } from './tickHost';
 import { createVisualAdapter } from './visualAdapter';
+import { sharedJumpSoundLoader } from './jumpSoundLoader';
 
 export type { GateDeps, StorageEventTarget } from './gateTypes';
 
@@ -24,6 +25,8 @@ export function createGate(deps: GateDeps): Gate {
   const warn = deps.warn ?? (() => undefined);
   const audio = createAudioAdapter({ ...deps.audio, warn: deps.audio.warn ?? warn });
   const visual = createVisualAdapter({ hosts: deps.hosts, reducedMotion: deps.reducedMotion.get(), warn });
+  const jumpSound = deps.jumpSound ?? sharedJumpSoundLoader;
+  audio.onContextReady((decode) => jumpSound.setDecoder(decode));
   const ports = new Set<PortRecord>();
   let soundOn = true;
   let osReduced = deps.reducedMotion.get();
@@ -117,8 +120,8 @@ export function createGate(deps: GateDeps): Gate {
     planVisual();
   }
 
-  function openPort(hauntId: string, jumpSound: boolean): GatePort {
-    const channel = audio.openChannel({ jumpSound });
+  function openPort(hauntId: string, isJumpChannel: boolean): GatePort {
+    const channel = audio.openChannel({ jumpSound: isJumpChannel });
     const vch = visual.openChannel();
     const pv = wrapVisual(vch.visual);
     const rec: PortRecord = {
@@ -150,6 +153,12 @@ export function createGate(deps: GateDeps): Gate {
         fadePort(rec, planned);
         replanAfterFade();
       },
+      playJump(opts) {
+        if (rec.closed || rec.faded || disposed || !soundOn) return false;
+        const buffer = jumpSound.buffer();
+        if (buffer === null) return false;
+        return channel.playJump(buffer, { ...opts, reduced: isReduced() });
+      },
       close: () => closePort(rec),
     };
     if (disposed) closePort(rec);
@@ -179,6 +188,8 @@ export function createGate(deps: GateDeps): Gate {
     },
     refreshVolumeCap,
     unlockAudio: () => audio.unlock(),
+    preloadJumpSound: () => jumpSound.preload(),
+    jumpBuffer: () => jumpSound.buffer(),
     beginReturnMoment: returns.begin,
     endReturnMoment: returns.end,
     openReturn: returns.open,
