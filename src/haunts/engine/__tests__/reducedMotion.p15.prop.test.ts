@@ -414,7 +414,7 @@ describe('Property 15: reduced motion over every real haunt', () => {
   });
 
   it('discovers the ghost-dread layers and the two return effects, with the Jumpscare as a jump channel', () => {
-    expect(haunts.map((h) => h.id)).toEqual(expect.arrayContaining(['footsteps', 'breathing', 'knock', 'ghostFigure']));
+    expect(haunts.map((h) => h.id)).toEqual(expect.arrayContaining(['footsteps', 'knock', 'ghostFigure']));
     expect(effects.map((e) => e.id).sort()).toEqual(['ghostFigure', 'jumpscare']);
     expect(effects.find((e) => e.id === 'jumpscare')?.jumpSound).toBe(true);
   });

@@ -982,6 +982,84 @@
         "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
         "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
         "timestamp": 1795924156875
+      },
+      {
+        "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795926276164
+      },
+      {
+        "executionId": "a8e3d7e7-f6d2-4f64-a31f-d3a4b004c80d",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795926281555
+      },
+      {
+        "executionId": "e11d8246-c4d9-41eb-a70d-fdb0f586c440",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1795968118145
+      },
+      {
+        "executionId": "e11d8246-c4d9-41eb-a70d-fdb0f586c440",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796015042516
+      }
+    ],
+    "20. Recorded Jump_Sound (simplified: one file, `public/sounds/jumpscare.m4a`)": [
+      {
+        "executionId": "e11d8246-c4d9-41eb-a70d-fdb0f586c440",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796015042578
+      }
+    ],
+    "21.1 Remove the continuous drone and loud or dense synthesized layers": [
+      {
+        "executionId": "e11d8246-c4d9-41eb-a70d-fdb0f586c440",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796015043105
+      },
+      {
+        "executionId": "e11d8246-c4d9-41eb-a70d-fdb0f586c440",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796015400244
+      }
+    ],
+    "21.3 Report results in `docs/BUILD_LOG.md`": [
+      {
+        "executionId": "e11d8246-c4d9-41eb-a70d-fdb0f586c440",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796015400375
+      },
+      {
+        "executionId": "e11d8246-c4d9-41eb-a70d-fdb0f586c440",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796022908725
+      },
+      {
+        "executionId": "e11d8246-c4d9-41eb-a70d-fdb0f586c440",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796022916749
+      },
+      {
+        "executionId": "8b326b01-e6be-4398-b617-277446c16616",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796042467208
+      },
+      {
+        "executionId": "8b326b01-e6be-4398-b617-277446c16616",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796042479408
+      },
+      {
+        "executionId": "8b326b01-e6be-4398-b617-277446c16616",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796048824642
+      }
+    ],
+    "21. Mix (simplified)": [
+      {
+        "executionId": "8b326b01-e6be-4398-b617-277446c16616",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796048824698
       }
     ]
   }

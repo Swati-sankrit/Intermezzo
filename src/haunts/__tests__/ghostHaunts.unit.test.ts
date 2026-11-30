@@ -1,12 +1,12 @@
 /**
- * Unit tests for the Ghost audio layers (footsteps, breathing, knock) and the contract of all five
+ * Unit tests for the Ghost audio layers (footsteps, knock) and the contract of all five
  * new haunt files. Real gate, real audio and visual adapters, real restricted context, on the fake
  * AudioContext and scheduler. The haunts are never mocked. Ghost figure and jumpscare behaviour is in
  * ghostHaunts.visual.unit.test.ts.
  * Requirements: 1.3, 1.5, 1.6, 1.11, 1.13, 1.15 (and 2.10, 2.11, 5.13, 5.14 in the visual file).
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import * as breathing from '../breathing';
+import { selectByMode } from '../engine/engineSelect';
 import * as footsteps from '../footsteps';
 import * as ghostFigure from '../ghostFigure';
 import * as jumpscare from '../jumpscare';
@@ -20,7 +20,7 @@ import {
 import { World, startInfo, type LayerRun, type WorldOptions } from './ghostWorld';
 
 // Compile-time contract: these assignments fail `tsc -b` if a file stops matching its type.
-const layerModules: readonly Haunt[] = [footsteps, breathing, knock, ghostFigure];
+const layerModules: readonly Haunt[] = [footsteps, knock, ghostFigure];
 const effectModules: readonly ReturnEffect[] = [ghostFigure, jumpscare];
 
 let world: World | null = null;
@@ -53,17 +53,31 @@ describe('contract of the five haunt files', () => {
   it('registers through loadRegistry with the right role, modes and level', () => {
     const warnings: string[] = [];
     const { haunts, effects } = loadRegistry((m) => void warnings.push(m));
-    expect(warnings.filter((m) => /footsteps|breathing|knock|ghostFigure|jumpscare/.test(m))).toEqual([]);
+    expect(warnings.filter((m) => /footsteps|whispers|knock|ghostFigure|jumpscare/.test(m))).toEqual([]);
     const byId = (id: string): Haunt | undefined => haunts.find((h) => h.id === id);
     expect(byId('footsteps')).toMatchObject({ role: 'layer', minLevel: 1, modes: ['classic', 'nightmare'] });
-    expect(byId('breathing')).toMatchObject({ role: 'layer', minLevel: 1, modes: ['classic', 'nightmare'] });
+    expect(byId('breathing')).toBeUndefined();
+    expect(byId('whispers')?.modes).toEqual(['gentle']);
     expect(byId('knock')).toMatchObject({ role: 'layer', minLevel: 3, modes: ['classic', 'nightmare'] });
     expect(byId('ghostFigure')).toMatchObject({ role: 'layer', minLevel: 1, modes: ['classic', 'nightmare'] });
     expect(effects.map((e) => e.id)).toEqual(expect.arrayContaining(['ghostFigure', 'jumpscare']));
     expect(effects.find((e) => e.id === 'jumpscare')?.jumpSound).toBe(true);
   });
+  it('selects whispers only in Gentle and no breathing in any mode (17.8)', () => {
+    const { haunts } = loadRegistry();
+    const ids = (m: 'gentle' | 'classic' | 'nightmare'): string[] => {
+      const s = selectByMode(haunts, m);
+      return [...s.leads, ...s.layers].map((h) => h.id);
+    };
+    expect(ids('gentle')).toContain('whispers');
+    for (const m of ['classic', 'nightmare'] as const) {
+      expect(ids(m)).not.toContain('whispers');
+      expect(ids(m)).not.toContain('breathing');
+      expect(ids(m)).toEqual(expect.arrayContaining(['candle', 'footsteps', 'knock']));
+    }
+  });
   it('every module type-checks as its contract and names itself', () => {
-    expect(layerModules.map((m) => m.id)).toEqual(['footsteps', 'breathing', 'knock', 'ghostFigure']);
+    expect(layerModules.map((m) => m.id)).toEqual(['footsteps', 'knock', 'ghostFigure']);
     expect(effectModules.map((m) => m.id)).toEqual(['ghostFigure', 'jumpscare']);
   });
   it('no file runs in Gentle (no element, no sound there)', () => {
@@ -96,7 +110,7 @@ describe('spatial panner wrapper', () => {
     });
     expect(w.ctx.nodesOfKind('panner')).toHaveLength(1);
   });
-  for (const [name, mod, level] of [['footsteps', footsteps, 2], ['breathing', breathing, 1]] as const) {
+  for (const [name, mod, level] of [['footsteps', footsteps, 2]] as const) {
     it(`${name} uses HRTF, inverse, refDistance 0.5, and the wrapper it gets has no destination`, async () => {
       const w = make();
       const run = await w.startLayer(mod, level, startInfo());
@@ -111,7 +125,7 @@ describe('spatial panner wrapper', () => {
   }
 });
 
-describe.each([['footsteps', footsteps, 2], ['breathing', breathing, 1]] as const)('%s panner fallback', (_n, mod, level) => {
+describe.each([['footsteps', footsteps, 2]] as const)('%s panner fallback', (_n, mod, level) => {
   const cases: [string, WorldOptions, number, number][] = [
     ['spatial panner', {}, 1, 0],
     ['stereo panner when createPanner throws', { createPannerThrows: true }, 0, 1],
@@ -137,7 +151,7 @@ describe.each([['footsteps', footsteps, 2], ['breathing', breathing, 1]] as cons
 describe('audio layers without an audio context', () => {
   it('a throwing createAudioContext makes no node and raises no error', async () => {
     const w = make({ constructorThrows: true });
-    for (const [mod, level] of [[footsteps, 3], [breathing, 1], [knock, 3]] as const) {
+    for (const [mod, level] of [[footsteps, 3], [knock, 3]] as const) {
       const run = await w.startLayer(mod, level, startInfo());
       expect(run.nodes()).toEqual([]);
       expect(() => {
@@ -217,42 +231,6 @@ describe('knock', () => {
     expect(target).toBeLessThanOrEqual(0.5);
     expect(atStart).toBeLessThanOrEqual(target + 1e-9);
     if (reduced) expect(atStart).toBeLessThan(target);
-    run.stop();
-  });
-});
-
-describe('breathing', () => {
-  /** -1 for left, 1 for right, from the panner position or the stereo pan the haunt set. */
-  function sideOf(run: LayerRun): number {
-    const [p] = run.panners();
-    if (p !== undefined) return Math.sign(param(p.positionX).calls[0].value as number);
-    const s = run.nodes().find((n): n is FakeStereoPannerNode => n instanceof FakeStereoPannerNode);
-    if (s === undefined) throw new Error('no panner of any kind');
-    return Math.sign(s.pan.calls[0].value as number);
-  }
-  it.each([['spatial', {}], ['stereo fallback', { createPannerThrows: true }]] as const)(
-    'alternates sides across starts (%s)', async (_n, opts) => {
-      const w = make(opts);
-      const sides: number[] = [];
-      for (let i = 0; i < 4; i++) {
-        const run = await w.startLayer(breathing, 1, startInfo({ roll: 0.1 + i * 0.2 }));
-        sides.push(sideOf(run));
-        run.stop();
-      }
-      expect(sides.every((s) => s === 1 || s === -1)).toBe(true);
-      for (let i = 1; i < sides.length; i++) expect(sides[i]).toBe(-sides[i - 1]);
-    });
-  it('sets its position once and never ramps, even as time passes', async () => {
-    const w = make();
-    const run = await w.startLayer(breathing, 2, startInfo());
-    run.advance(5000);
-    run.mod.setLevel(3);
-    run.advance(5000);
-    const [p] = run.panners();
-    for (const axis of [p.positionX, p.positionY, p.positionZ]) {
-      const calls: AutomationCall[] = param(axis).calls;
-      expect(calls.map((c) => c.type)).toEqual(['setValueAtTime']);
-    }
     run.stop();
   });
 });

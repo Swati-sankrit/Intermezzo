@@ -50,9 +50,11 @@ export function begin(plan: ReturnPlan, p: ReturnPort, mode?: HauntMode): void {
 
   // The gate plays the recorded Jump_Sound (cap, attack and fade included). It plays nothing when audio
   // is not unlocked, Sound is off or the file did not load; the close-up above still shows.
-  // The sound has to end inside the Return_Moment, which began `j.startMs` ago.
+  // The sound belongs to the Return_Moment, not to this close-up: it has to end inside the moment (which
+  // lasts `plan.durationMs`, at most 3000), `j.startMs` after it began. The gate lets it finish its fade
+  // when this effect ends first, and stops it when the moment ends.
   p.audio.setGain(GAIN);
-  p.playJump({ attackMs: reduced ? REDUCED_ATTACK_MS : FULL_ATTACK_MS, maxMs: RETURN_MAX_MS - j.startMs - END_MARGIN_MS });
+  p.playJump({ attackMs: reduced ? REDUCED_ATTACK_MS : FULL_ATTACK_MS, maxMs: Math.min(RETURN_MAX_MS, plan.durationMs) - j.startMs - END_MARGIN_MS });
 }
 
 export function end(): void {

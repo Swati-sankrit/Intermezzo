@@ -540,7 +540,7 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     - A successful `loadImage` shows the image layer; a failed one shows the SVG markup; the Ghost stays outside the Reading_Column while away; Reduced_Motion shows no scale change on the Ghost or the Jumpscare rush; the Rim_Glow checkbox toggles and persists; a full-screen measurement of `ghost-face.png` at Jumpscare scale contains no saturated-red flash claim beyond Property 32's bound
     - _Requirements: 15.4, 15.5, 15.6, 15.8, 15.18_
 
-- [ ] 20. Recorded Jump_Sound (simplified: one file, `public/sounds/jumpscare.m4a`)
+- [x] 20. Recorded Jump_Sound (simplified: one file, `public/sounds/jumpscare.m4a`)
   - [x] 20.1 Confirm the audio APIs in current documentation
     - Use Context7 or MDN for same-origin `fetch` of a binary asset, `decodeAudioData`, and AAC/M4A decoding support in Chrome, Edge, Safari and Firefox; record findings in `docs/BUILD_LOG.md`
     - _Requirements: 16.1, 16.12_
@@ -550,18 +550,18 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
   - [x] 20.3 Play the decoded buffer as the Jump_Sound in `jumpscare.ts`
     - Play it through the Safety_Gate jump-sound channel (cap, attack of at least 20 ms, only during a Return_Moment, silent before the first click or with Sound off, never in Gentle); when the buffer is `null` run the visual close-up with no sound and no generated fallback
     - _Requirements: 16.8, 16.12, 16.14_
-  - [-] 20.4 Write example tests for the Jump_Sound
+  - [x] 20.4 Write example tests for the Jump_Sound
     - File: `src/haunts/__tests__/jumpSound.unit.test.ts`
     - The sound plays only during the Return_Moment in Classic and Nightmare; Gentle plays nothing; nothing plays before the first click; a failed load or decode gives a silent Jumpscare with the visual still shown; the existing gate property tests still pass; no new property tests
     - _Requirements: 16.8, 16.12, 16.13, 16.14_
-- [ ] 21. Mix (simplified)
-  - [ ] 21.1 Remove the continuous drone and loud or dense synthesized layers
+- [x] 21. Mix (simplified)
+  - [x] 21.1 Remove the continuous drone and loud or dense synthesized layers
     - Do not add `drone.ts` (none exists today). Remove `breathing.ts` (continuous band-passed noise loop, gain 0.3 to 0.5) and take `whispers.ts` (continuous noise loop, gain up to 0.18) out of Classic and Nightmare, leaving its Gentle behaviour unchanged. Keep `footsteps.ts` (sparse step pulses) and `knock.ts` (one event at level 3). Update registry tests that list these haunts
     - _Requirements: 17.1, 17.2, 17.8, 17.9, 17.10_
   - [x] 21.2 Add the README asset row
     - Add `public/sounds/jumpscare.m4a` with source and licence "TODO: confirm"; tech rule requires CC0 or the project's own work, so this is an open item to confirm before release
     - _Requirements: 16.15_
-  - [ ] 21.3 Report results in `docs/BUILD_LOG.md`
+  - [x] 21.3 Report results in `docs/BUILD_LOG.md`
     - Append a section for tasks 17 to 21: properties 29 to 36 that remain, cases run, any counterexample with seed and shrunk input, the API findings from 20.1, the image-preparation outcome from task 18, and the open licence item
     - _Requirements: none (testing rule)_
 - [ ] 22. Checkpoint A2 - Assets, images, sounds and mix complete

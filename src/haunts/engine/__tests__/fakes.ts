@@ -832,8 +832,11 @@ export class FakeBufferSourceNode extends FakeAudioNode {
   constructor(ctx: FakeAudioContext) {
     super('bufferSource', ctx);
   }
-  start(when?: number): void {
+  /** Offset and duration as passed to `start(when, offset, duration)`; undefined when not given. */
+  readonly startArgs: { when?: number; offset?: number; duration?: number }[] = [];
+  start(when?: number, offset?: number, duration?: number): void {
     this.startCalls.push(when);
+    this.startArgs.push({ when, offset, duration });
   }
   stop(when?: number): void {
     this.stopCalls.push(when);

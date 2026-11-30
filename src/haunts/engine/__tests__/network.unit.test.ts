@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HauntLayer } from '../../../ui/HauntLayer';
 import { createReadingContext } from '../../../ui/readingContext';
 import { createHauntEngine } from '../engine';
+import { assetUrl } from '../ghost/assets';
 import { createGate } from '../gate/gate';
 import { createReducedMotion } from '../gate/reducedMotion';
 import { loadHaunts } from '../registry';
@@ -29,13 +30,35 @@ const ALLOWED_KEYS: readonly string[] = [KEYS.sound, KEYS.mode, KEYS.headphonesT
 interface Spies {
   /** One entry per forbidden call, e.g. `fetch`, `WebSocket`, `getUserMedia`. */
   readonly forbidden: string[];
+  /** Fetches that match the one allowed request (the jump-sound preload), recorded by URL. */
+  readonly allowedFetches: string[];
   /** Key of every `Storage.prototype.setItem` call made during the spy window. */
   readonly setItemKeys: string[];
   restore(): void;
 }
 
-function installSpies(): Spies {
+/**
+ * The only request a haunt session may make (ghost-dread tasks 20.2 and 20.3): a GET of the bundled
+ * jump sound, by the relative same-origin URL from `assetUrl`, with one argument (so no init: no
+ * body, no headers, no credentials option) and no query or fragment. Anything else is forbidden.
+ */
+export const JUMP_SOUND_URL = assetUrl('sound', 'jumpscare.m4a');
+
+export function isAllowedFetch(args: readonly unknown[]): boolean {
+  if (JUMP_SOUND_URL === null || args.length !== 1) return false;
+  const [input] = args;
+  return (
+    typeof input === 'string' &&
+    input === JUMP_SOUND_URL &&
+    input.startsWith('/') &&
+    !input.startsWith('//') &&
+    !/[?#]/.test(input)
+  );
+}
+
+export function installSpies(): Spies {
   const forbidden: string[] = [];
+  const allowedFetches: string[] = [];
   const setItemKeys: string[] = [];
   const undo: (() => void)[] = [];
 
@@ -53,7 +76,13 @@ function installSpies(): Spies {
       throw new Error(`forbidden call: ${label}`);
     };
 
-  define(globalThis, 'fetch', forbiddenFn('fetch'));
+  const rejectFetch = forbiddenFn('fetch');
+  define(globalThis, 'fetch', function spyFetch(...args: unknown[]): Promise<unknown> {
+    if (!isAllowedFetch(args)) return rejectFetch();
+    allowedFetches.push(args[0] as string);
+    // The sound is not served in this test: answer "not found", which the loader treats as no sound.
+    return Promise.resolve({ ok: false, status: 404 });
+  });
   define(globalThis, 'XMLHttpRequest', forbiddenFn('XMLHttpRequest'));
   define(globalThis, 'WebSocket', forbiddenFn('WebSocket'));
   define(globalThis, 'EventSource', forbiddenFn('EventSource'));
@@ -69,7 +98,7 @@ function installSpies(): Spies {
     Storage.prototype.setItem = originalSetItem;
   });
 
-  return { forbidden, setItemKeys, restore: () => undo.reverse().forEach((fn) => fn()) };
+  return { forbidden, allowedFetches, setItemKeys, restore: () => undo.reverse().forEach((fn) => fn()) };
 }
 
 /** Writes storage the way another tab would: not through the spy. */
@@ -229,6 +258,7 @@ describe('network and storage spies (Req 16.6, 16.7)', () => {
     expect(spies.setItemKeys).toEqual(expect.arrayContaining([KEYS.sound, KEYS.mode, KEYS.noticeSeen]));
 
     expect(spies.forbidden).toEqual([]);
+    expect(spies.allowedFetches).toEqual([]);
     for (const key of spies.setItemKeys) expect(ALLOWED_KEYS).toContain(key);
     // The engine and gate never write the Volume_Cap (Req 6.16); only the other-tab writes did.
     expect(spies.setItemKeys).not.toContain(KEYS.volumeCap);
@@ -276,7 +306,46 @@ describe('network and storage spies (Req 16.6, 16.7)', () => {
     expect(spies.setItemKeys.length).toBeGreaterThan(0);
     expect(spies.setItemKeys).toContain(KEYS.noticeSeen);
     expect(spies.forbidden).toEqual([]);
+    // The one allowed request: the same-origin jump-sound preload made when the engine starts.
+    expect(spies.allowedFetches).toEqual([JUMP_SOUND_URL]);
     for (const key of spies.setItemKeys) expect(ALLOWED_KEYS).toContain(key);
     expect(spies.setItemKeys).not.toContain(KEYS.volumeCap);
+  });
+});
+
+describe('the fetch spy allows exactly the jump-sound preload', () => {
+  it('accepts only a one-argument GET of the relative jump-sound URL', () => {
+    expect(JUMP_SOUND_URL).toBe('/sounds/jumpscare.m4a');
+    expect(isAllowedFetch([JUMP_SOUND_URL])).toBe(true);
+  });
+
+  it('rejects any other URL, cross-origin URL, query, init (body, credentials, headers) or request object', () => {
+    const bad: unknown[][] = [
+      ['/books/dracula.epub'],
+      ['/sounds/other.m4a'],
+      ['https://example.com/sounds/jumpscare.m4a'],
+      ['//example.com/sounds/jumpscare.m4a'],
+      ['http://localhost/sounds/jumpscare.m4a'],
+      ['/sounds/jumpscare.m4a?x=1'],
+      ['/sounds/jumpscare.m4a#a'],
+      ['sounds/jumpscare.m4a'],
+      [JUMP_SOUND_URL, { method: 'POST', body: 'book text' }],
+      [JUMP_SOUND_URL, { credentials: 'include' }],
+      [JUMP_SOUND_URL, { headers: { Authorization: 'x' } }],
+      [JUMP_SOUND_URL, {}],
+      [new URL('http://localhost/sounds/jumpscare.m4a')],
+      [],
+    ];
+    for (const args of bad) expect(isAllowedFetch(args), JSON.stringify(args)).toBe(false);
+  });
+
+  it('records a forbidden call and throws for a disallowed fetch, and still forbids XHR and beacon', () => {
+    expect(() => (globalThis.fetch as (...a: unknown[]) => unknown)('/books/x.epub')).toThrow();
+    expect(() => (globalThis.fetch as (...a: unknown[]) => unknown)(JUMP_SOUND_URL, { body: 'x' })).toThrow();
+    expect(() => new (globalThis.XMLHttpRequest as unknown as new () => unknown)()).toThrow();
+    expect(() => navigator.sendBeacon('/x')).toThrow();
+    expect(() => new (globalThis.WebSocket as unknown as new () => unknown)()).toThrow();
+    expect(spies.forbidden).toEqual(['fetch', 'fetch', 'XMLHttpRequest', 'sendBeacon', 'WebSocket']);
+    expect(spies.allowedFetches).toEqual([]);
   });
 });

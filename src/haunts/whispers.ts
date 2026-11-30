@@ -1,11 +1,14 @@
 import { createNoiseBuffer } from './engine/noise';
 import type {
-  AudioOut, HauntAudioContext, HauntBufferSource, HauntLevel, HauntNode, Unsubscribe,
+  AudioOut, HauntAudioContext, HauntBufferSource, HauntLevel, HauntMode, HauntNode, Unsubscribe,
   VisualLayer, VisualOut,
 } from './engine/types';
 
 export const id = 'whispers';
 export const name = 'Whispers at the edge';
+
+/** Gentle only: Classic and Nightmare play no continuous noise bed (ghost-dread 17.8). */
+export const modes: readonly HauntMode[] = ['gentle'];
 
 /** Requested gain per level, tuned by ear. The gate clamps and scales it. */
 const GAIN: Record<HauntLevel, number> = { 1: 0.04, 2: 0.1, 3: 0.18 };

@@ -27,13 +27,14 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHauntEngine } from '../../haunts/engine/engine';
 import { createGate } from '../../haunts/engine/gate/gate';
+import { createJumpSoundLoader } from '../../haunts/engine/gate/jumpSoundLoader';
 import { createReducedMotion } from '../../haunts/engine/gate/reducedMotion';
 import { loadRegistry } from '../../haunts/engine/registry';
 import { createSettingsStore } from '../../haunts/engine/settings';
 import type { Gate, HauntEngine, VisualHosts } from '../../haunts/engine';
 import type { AttentionSignalLike, HauntMode } from '../../haunts/engine/types';
 import {
-  createFakeAudioContextFactory, createFakeMatchMedia, createFakeTime, FakeAudioNode,
+  createFakeAudioContextFactory, createFakeMatchMedia, createFakeTime, FakeAudioBuffer, FakeAudioNode, FakeBufferSourceNode,
   type FakeAudioContext, type FakeAudioContextFactory, type FakeScheduler,
 } from '../../haunts/engine/__tests__/fakes';
 import { HauntStage } from '../HauntStage';
@@ -126,7 +127,18 @@ async function setup(mode: HauntMode): Promise<World> {
   if (hosts === null) throw new Error('HauntStage did not expose its hosts');
 
   const { clock, scheduler } = createFakeTime(1_000_000);
-  const audio = createFakeAudioContextFactory(clock);
+  const fakeAudio = createFakeAudioContextFactory(clock);
+  // jsdom has no decoder: the recorded Jump_Sound is fetched from the same origin (fake bytes) and
+  // decoded to a fake 5 s buffer, as in haunts/__tests__/jumpSound.unit.test.ts.
+  const audio: FakeAudioContextFactory = {
+    ...fakeAudio,
+    create: () => {
+      const c = fakeAudio.create();
+      (c as unknown as { decodeAudioData: (b: ArrayBuffer) => Promise<unknown> }).decodeAudioData = () =>
+        Promise.resolve(new FakeAudioBuffer(1, 44100 * 5, 44100));
+      return c;
+    },
+  };
   const unlockTarget = new EventTarget();
   const gate = createGate({
     audio: { createAudioContext: audio.create, eventTarget: unlockTarget },
@@ -135,8 +147,13 @@ async function setup(mode: HauntMode): Promise<World> {
     storageEvents: null,
     reducedMotion: createReducedMotion(createFakeMatchMedia(false).matchMedia),
     scheduler,
+    jumpSound: createJumpSoundLoader({
+      fetchFn: () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }),
+    }),
   });
   gate.setSoundEnabled(true);
+  gate.preloadJumpSound();
+  await flush();
   const settings = createSettingsStore(null);
   settings.set({ mode, noticeSeen: true });
 
@@ -168,11 +185,12 @@ async function setup(mode: HauntMode): Promise<World> {
   engine.start();
   unlockTarget.dispatchEvent(new Event('pointerdown'));
   await flush();
+  expect(gate.jumpBuffer()).not.toBeNull(); // the decoded Jump_Sound is ready
   const w: World = {
     engine, gate, scheduler, audio, column, hosts, warnings, rolls,
     setSignal: (value) => listener?.({ value, timestamp: clock.now() }),
     advance: (ms) => scheduler.advance(ms),
-    ctx: () => audio.contexts[0],
+    ctx: () => fakeAudio.contexts[0],
   };
   world = w;
   return w;
@@ -211,10 +229,15 @@ interface JumpChannel { source: FakeAudioNode; gain: FakeAudioNode }
 function jumpChannel(ctx: FakeAudioContext, since: number): JumpChannel {
   const sources = liveSourcesSince(ctx, since);
   expect(sources).toHaveLength(1);
-  const path = ctx.pathsToDestination(sources[0])[0];
-  expect(path[1].kind).toBe('gain');
-  expect(ctx.connections.some((e) => e.from === path[1])).toBe(true);
-  return { source: sources[0], gain: path[1] };
+  const src = sources[0] as FakeBufferSourceNode;
+  // The gate owns the recorded sound: one start, 0.03 s into the decoded buffer.
+  expect(src.startArgs).toHaveLength(1);
+  expect(src.startArgs[0].offset).toBeCloseTo(0.03, 6);
+  const path = ctx.pathsToDestination(src)[0];
+  expect(path[1].kind).toBe('gain'); // envelope (attack and fade)
+  expect(path[2].kind).toBe('gain'); // channel gain, under the Volume_Cap
+  expect(ctx.connections.some((e) => e.from === path[2])).toBe(true);
+  return { source: src, gain: path[2] };
 }
 function expectChannelGone(ctx: FakeAudioContext, jump: JumpChannel): void {
   expect(ctx.pathsToDestination(jump.source)).toEqual([]);

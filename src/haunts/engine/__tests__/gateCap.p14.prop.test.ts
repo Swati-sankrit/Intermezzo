@@ -672,7 +672,7 @@ describe('Property 14: real adapter and real haunts stay under the cap', () => {
   });
 
   it('the registry has the ghost-dread layers and return effects, so the suites below run them', () => {
-    expect(layers.map((h) => h.id).sort()).toEqual(['breathing', 'footsteps', 'ghostFigure', 'knock']);
+    expect(layers.map((h) => h.id).sort()).toEqual(['footsteps', 'ghostFigure', 'knock']);
     expect(effects.map((e) => e.id).sort()).toEqual(['ghostFigure', 'jumpscare']);
     expect(effects.find((e) => e.id === 'jumpscare')?.jumpSound).toBe(true);
     // Every ensemble has a lead, a companion and at least one layer; all 15 layer subsets in both lead orders.

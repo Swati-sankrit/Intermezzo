@@ -38,6 +38,10 @@ interface Entry {
   readonly port: GatePort;
   readonly rv: ReturnVisual;
   closed: boolean;
+  /** A Jump_Sound started on this port. */
+  jumping: boolean;
+  /** The effect closed its port while the Jump_Sound was playing; the port waits for the moment's end. */
+  released: boolean;
 }
 
 /** Missing or invalid gives 80; otherwise in [0, 100]. */
@@ -67,6 +71,17 @@ export function createReturnHost(deps: ReturnHostDeps): ReturnHost {
     e.rv.removeAll();
     e.port.close();
     entries.delete(e);
+  }
+
+  /**
+   * The effect is done (its visual span ended) but its Jump_Sound belongs to the Return_Moment: remove
+   * the overlays now and keep the port, so the planned fade-out can finish. `end`, the 3000 ms guard and
+   * the deadline, `dispose` and the gate's sound/cap plan still close or silence it (see `finalize`).
+   */
+  function releaseEntry(e: Entry): void {
+    if (e.closed || e.released) return;
+    e.released = true;
+    e.rv.removeAll();
   }
 
   function finalize(): void {
@@ -131,11 +146,20 @@ export function createReturnHost(deps: ReturnHostDeps): ReturnHost {
       if (!active || disposed) return null;
       const port = deps.openPort(`return:${effectId}`, opts?.jumpSound === true);
       const rv = createReturnVisual(port.visual, deps);
-      const entry: Entry = { port, rv, closed: false };
+      const entry: Entry = { port, rv, closed: false, jumping: false, released: false };
       entries.add(entry);
       if (guardFading) guardFade(entry);
       return {
-        audio: port.audio, visual: rv.visual, playJump: (o) => !entry.closed && port.playJump(o), close: () => closeEntry(entry),
+        audio: port.audio,
+        visual: rv.visual,
+        playJump(o) {
+          if (entry.closed || entry.released) return false;
+          const started = port.playJump(o);
+          if (started) entry.jumping = true;
+          return started;
+        },
+        // While the moment is open, a playing Jump_Sound outlives the effect's span; never past the moment.
+        close: () => (entry.jumping && active && !disposed ? releaseEntry(entry) : closeEntry(entry)),
       };
     },
     dispose() {
