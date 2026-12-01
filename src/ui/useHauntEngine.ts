@@ -39,6 +39,7 @@ export function useHauntEngine(
   settings: HauntSettings,
   gateRef: { current: Gate | null },
   reading: ReadingContext,
+  demo = false,
 ): void {
   useEffect(() => {
     if (hosts === null) return;
@@ -84,6 +85,7 @@ export function useHauntEngine(
       // A getter: the column and viewport can change between haunt starts.
       regions: measureRegions,
       extraRandom: Math.random,
+      demo,
       warn,
     });
     engine.start();
@@ -92,7 +94,7 @@ export function useHauntEngine(
       gate.dispose();
       if (gateRef.current === gate) gateRef.current = null;
     };
-  }, [hosts, subscribeSignal, gateRef, reading]);
+  }, [hosts, subscribeSignal, gateRef, reading, demo]);
 
   const { sound } = settings;
   useEffect(() => {

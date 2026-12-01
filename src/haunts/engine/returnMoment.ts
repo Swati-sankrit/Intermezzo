@@ -20,6 +20,8 @@ export interface ReturnDeps {
   spoiler: SpoilerHost;
   scheduler: EngineDeps['scheduler'];
   random(): number;
+  /** Demo_Mode, copied into each `ReturnInput`. Missing means false. */
+  demo?: boolean;
   warn(msg: string): void;
 }
 
@@ -87,7 +89,8 @@ export function createReturnController(deps: ReturnDeps): ReturnController {
       spoiler = deps.reading.spoilerSource();
     });
     // The evidence pool (fixed messages and taunts) is built in task 9; until then there is none.
-    return { ...args, history: past, rolls, paragraph, spoiler, messages: [] };
+    const input: ReturnInput = { ...args, history: past, rolls, paragraph, spoiler, messages: [] };
+    return deps.demo === true ? { ...input, demo: true } : input;
   }
 
   /** Ends one effect. A port is closed here only for an effect that ends inside the moment; at the end of the moment the gate closes every port with its fade. */

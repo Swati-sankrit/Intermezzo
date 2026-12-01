@@ -154,4 +154,9 @@ export interface EngineWiringDeps {
    * the lead and companion draw sequence is unchanged. Default: a fixed-seed generator.
    */
   extraRandom?(): number;
+  /**
+   * Demo_Mode (`?demo=1`), read once by the UI. When true, a Qualifying look-away of
+   * at least 8000 ms in Classic or Nightmare always gets the Jumpscare. Default: false.
+   */
+  demo?: boolean;
 }

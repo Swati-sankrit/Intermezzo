@@ -76,6 +76,8 @@ Assumptions:
 - **Continuous_Layer**: A Haunt_Sound layer that plays without gaps while it runs (for example a drone).
 - **Event_Sound**: A Haunt_Sound that plays as a discrete occurrence rather than continuously (footsteps, breathing, knock, heartbeat, creak).
 - **Event_Headroom**: The minimum gap, in decibels, between an Event_Sound's peak level and the combined level of all Continuous_Layers playing at the same instant.
+- **Demo_Mode**: The switch that is on when the page URL has the query parameter `demo=1`. It is the same switch as the Demo_Mode of haunted-shell (Requirement 18, `isDemoMode` in `src/ui/shell/ghostPlacement.ts`).
+- **Demo_Look_Away**: A Look_Away of at least 8000 ms.
 
 ## Requirements
 
@@ -424,3 +426,15 @@ Assumptions:
 8. THE Haunt_Engine SHALL play no continuous synthesized drone and no continuous whisper bed in Classic or Nightmare.
 9. THE Haunt_Engine SHALL remove the continuous synthesized breathing loop in Classic and Nightmare, because its band-passed noise loop is dense and runs without gaps.
 10. WHILE the Haunt_Mode is Classic or Nightmare, THE Haunt_Engine SHALL keep only the synthesized footsteps layer (a sparse, positioned step pulse train) and the synthesized knock (one event at Haunt_Level 3), and SHALL leave the Gentle whisper layer unchanged in Gentle.
+
+### Requirement 18: Demo jumpscare for filming
+
+**User Story:** As a developer filming the app, I want every return after a short look-away to show the Jumpscare when I add `?demo=1`, so that I can capture it on demand.
+
+#### Acceptance Criteria
+
+1. WHERE Demo_Mode is on AND the Haunt_Mode is Classic or Nightmare AND Reduced_Motion is off, WHEN a Return_Moment follows a Demo_Look_Away, THE Return_Planner SHALL include the Jumpscare in the plan, whatever the roll values and the history of earlier Jumpscares.
+2. WHERE Demo_Mode is off, THE Return_Planner SHALL produce the same plan for the same input as without this requirement, so the odds of requirements 5.1 and 5.4 to 5.7 are unchanged.
+3. IF the Haunt_Mode is Gentle OR Reduced_Motion is on, THEN THE Return_Planner SHALL plan no Jumpscare close-up, with Demo_Mode on or off.
+4. WHERE Demo_Mode is on, THE Haunt_Engine SHALL keep every other rule unchanged, including the Return_Moment limit of 3000 ms, the Volume_Cap, the Jump_Sound attack of at least 20 ms, and the Audio_Unlock before the first click.
+5. THE Haunt_Engine SHALL read Demo_Mode only from the `demo=1` URL parameter and SHALL NOT store it.

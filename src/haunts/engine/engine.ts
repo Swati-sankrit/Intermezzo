@@ -30,6 +30,7 @@ export function createHauntEngine(deps: EngineDeps): HauntEngine {
     spoiler: wiring.spoiler,
     scheduler: deps.scheduler,
     random: wiring.extraRandom,
+    demo: deps.demo === true,
     warn: deps.warn,
   });
   const hauntById = new Map(deps.haunts.map((h) => [h.id, h] as const).reverse());

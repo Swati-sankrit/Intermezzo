@@ -567,6 +567,15 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
 - [ ] 22. Checkpoint A2 - Assets, images, sounds and mix complete
   - Run `npx vitest --run`, `npm run lint` and `npm run build`. Ensure all tests pass, ask the user if questions arise. Remind the user of the manual checks: view both ghost images at every Ghost_Distance step and at Jumpscare scale in Classic and Nightmare, with and without Reduced_Motion; listen to the jumpscare recording at the default and maximum Volume_Cap, and with the file temporarily renamed to confirm the Jumpscare runs silently; toggle the Rim_Glow control with the keyboard; and revisit the image preparation open item from task 18 if it was not resolved.
 
+- [x] 23. Demo jumpscare for filming
+  - [x] 23.1 Wire the demo flag and force the Jumpscare in the planner
+    - `HauntLayer` reads `isDemoMode(window.location.search)` once and passes `demo` to the engine; `returnMoment.ts` copies it into `ReturnInput.demo?: boolean`; `returnPlanner.ts` plans the Jumpscare when `demo` is true, the mode is Classic or Nightmare, reduced motion is off and the look-away is at least `DEMO_AWAY_MS` (8000, in `planParts.ts`), ignoring the history and the jump roll. The planner reads no `location`; with `demo` missing or false its output is unchanged
+    - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5_
+
+  - [x] 23.2 Write one example test for the demo switch
+    - File: `src/haunts/engine/ghost/__tests__/planner.demo.unit.test.ts`. With `demo: true` and a roll and history that normally give no Jumpscare: an 8000 ms look-away gives a Jumpscare plan in Classic and in Nightmare, at several seeded roll sets; 7999 ms follows the normal odds (same plan as without `demo`); Gentle and reduced motion give no Jumpscare; with `demo` false or missing the plan equals the plan for the same seeded input without the field. The existing planner property tests stay unchanged and must pass
+    - _Requirements: 18.1, 18.2, 18.3_
+
 ## Notes
 
 - Only the taunts sub-tasks (14.1 to 14.6) and the sub-tasks postfixed with `*` in tasks 17 to 21 are optional. Property tests, unit tests and static scans for everything else are required, as the workspace testing rule demands.
@@ -578,6 +587,7 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
 
 - Old tasks 20 and 21 (other recordings, `drone.ts`, and the mix/headroom property tests, Properties 33 and 34) were dropped at the user's request and replaced by the simplified tasks 20 and 21 above.
 
+- Task 23 (demo jumpscare, requirement 18) adds an optional `demo` input to the planner; the existing planner property tests do not set it and stay unchanged.
 ## Task Dependency Graph
 
 ```json
@@ -614,7 +624,9 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     { "id": 28, "tasks": ["14.1"] },
     { "id": 29, "tasks": ["14.2", "14.3", "14.4", "14.5"] },
     { "id": 30, "tasks": ["14.6"] },
-    { "id": 31, "tasks": ["15.1"] }
+    { "id": 31, "tasks": ["15.1"] },
+    { "id": 32, "tasks": ["23.1"] },
+    { "id": 33, "tasks": ["23.2"] }
   ]
 }
 ```

@@ -14,6 +14,7 @@ import { allowed, probability } from './jumpscarePolicy';
 import type { HauntMode } from './mode';
 import {
   EMPTY_PLAN,
+  DEMO_AWAY_MS,
   QUALIFYING_AWAY_MS,
   REDUCED_FADE_MS,
   AMBIENT_FADE_JUMP_MS,
@@ -52,6 +53,8 @@ export interface ReturnInput {
   } | null;
   /** Evidence pool: fixed messages plus filled taunts. */
   readonly messages: readonly string[];
+  /** Demo_Mode. Missing means false. The caller reads the URL; the planner never does. */
+  readonly demo?: boolean;
 }
 
 function isReturnMode(mode: unknown): mode is 'classic' | 'nightmare' {
@@ -66,8 +69,11 @@ export function planReturn(input: ReturnInput): ReturnPlan {
   const reduced = input.reducedMotion === true;
 
   const qualifying = sanitiseAway(input.awayMs) >= QUALIFYING_AWAY_MS;
+  // Demo_Mode forces the Jumpscare after a Demo_Look_Away, ignoring history and the jump roll.
+  // Reduced motion keeps the plain fade, so it is not forced there.
+  const demoJump = input.demo === true && !reduced && sanitiseAway(input.awayMs) >= DEMO_AWAY_MS;
   const wantJumpscare =
-    qualifying && allowed(mode, input.history) && clampRoll(rolls.jump) < probability(mode);
+    demoJump || (qualifying && allowed(mode, input.history) && clampRoll(rolls.jump) < probability(mode));
 
   const part = wantJumpscare
     ? planJumpscare(clampRoll(rolls.calm), clampRoll(rolls.calmLen), clampRoll(rolls.jumpLen), reduced)

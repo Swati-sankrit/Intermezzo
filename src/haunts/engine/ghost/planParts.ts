@@ -13,6 +13,9 @@ export const MIN_RETURN_MS = 2000;
 export const TAIL_MS = 300;
 /** Away time at which a return qualifies (Req 5.1, 11.6). */
 export const QUALIFYING_AWAY_MS = 10_000;
+/** Away time at which Demo_Mode forces the Jumpscare (Req 18). */
+export const DEMO_AWAY_MS = 8000;
+
 /** A False_Calm is planned when its roll is below this (design rule 4). */
 export const FALSE_CALM_CHANCE = 0.75;
 /** Ambient fade lengths (Req 3.3, at most 800 ms). */

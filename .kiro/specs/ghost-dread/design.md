@@ -455,6 +455,10 @@ Every number the planner reads from `rolls` is clamped to [0, 1) first, and `awa
 
 With a Jumpscare, the Glitch starts after the Jumpscare ends, so the False_Calm stays calm and the two never overlap. This ordering is approved and matches Req 3.2, 5.8 and 6.1.
 
+#### Demo jumpscare for filming (Req 18)
+
+`isDemoMode(window.location.search)` (haunted-shell, `ui/shell/ghostPlacement.ts`) is called once in UI code (`HauntLayer`, as `LurkingGhost` already does) and the boolean is passed to the engine as a new option `demo`. The Return controller copies it into a new optional field `ReturnInput.demo?: boolean` (missing means `false`). `planReturn` never reads `location`. When `demo === true`, mode is Classic or Nightmare, `reducedMotion` is false and `sanitiseAway(awayMs) >= 8000` (`DEMO_AWAY_MS` in `planParts.ts`), `wantJumpscare` is true and ignores `allowed(...)` and the jump roll. `qualifying` keeps its 10 s meaning. The other rolls still shape the False_Calm and Jumpscare lengths, so the plan stays within 3000 ms and the gate rules apply as before. The controller still records the outcome in `history`. Nothing is stored; a reload without `?demo=1` turns it off.
+
 ### Ghost_Distance and the away counter (`engine/ghost/ghostDistance.ts`, `engine/awayCounter.ts`)
 
 ```ts

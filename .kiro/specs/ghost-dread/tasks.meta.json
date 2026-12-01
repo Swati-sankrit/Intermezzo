@@ -1061,6 +1061,37 @@
         "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
         "timestamp": 1796048824698
       }
+    ],
+    "23.1 Wire the demo flag and force the Jumpscare in the planner": [
+      {
+        "executionId": "d5c3189c-f584-47de-88c6-017cf2aff89c",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796135109643
+      },
+      {
+        "executionId": "d5c3189c-f584-47de-88c6-017cf2aff89c",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796135242973
+      }
+    ],
+    "23.2 Write one example test for the demo switch": [
+      {
+        "executionId": "d5c3189c-f584-47de-88c6-017cf2aff89c",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796135243060
+      },
+      {
+        "executionId": "d5c3189c-f584-47de-88c6-017cf2aff89c",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796137508729
+      }
+    ],
+    "23. Demo jumpscare for filming": [
+      {
+        "executionId": "d5c3189c-f584-47de-88c6-017cf2aff89c",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796137508838
+      }
     ]
   }
 }
