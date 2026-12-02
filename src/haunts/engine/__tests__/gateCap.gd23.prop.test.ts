@@ -14,7 +14,8 @@
  *  - non-jump rises last >= 300 ms in Classic and Gentle and >= 20 ms in Nightmare and Too Scary (>= 1000 ms
  *    reduced, every mode); jump rises >= 20 ms (>= 300 ms reduced). Task 25.7: the scripts carry a Haunt_Mode
  *    and may change it.
- *  - a jump rise targets at most cap minus the other channels' gain at that moment.
+ *  - a jump rise targets at most cap minus the other fast-attack channels' gain at that moment (task 26.1, gain rule 5),
+ *    and every ambient channel is 0 from the instant the jump's rise begins (the cut, Requirement 20.22).
  *  - openReturn is null exactly outside a Return_Moment; a rejected jump channel makes no node; a
  *    Return_Moment's channels are disconnected within 100 ms of its end (3000 ms guard included).
  *  - a fade-out starts with no upward step and reaches 0 within 800 ms.
@@ -140,6 +141,27 @@ describe('Property 23: the cap with spatial layers and a jump channel', () => {
       expect(() => verify(w2)).toThrow(/still connected/);
       w.dispose();
       w2.dispose();
+    });
+
+    it('flags an ambient channel that is not 0 when a jump rise begins, even when the sum is under the cap (task 26.1)', async () => {
+      const w = await liveWorld();
+      await w.perform({ k: 'open' });
+      await w.perform({ k: 'setGain', who: 0, v: 0.1 });
+      await w.advance(400, () => undefined);
+      await w.perform({ k: 'rBegin' });
+      await w.perform({ k: 'rOpen', jump: true });
+      verify(w); // the real gate cut the ambient channel: no complaint
+      const ctx = w.ctx();
+      const [ambient, jump] = [w.ports[0].node, w.ports[1].node];
+      if (ambient === null || jump === null || ctx === undefined) throw new Error('expected an ambient and a jump channel');
+      const t = ctx.currentTime;
+      ambient.gain.cancelScheduledValues(t);
+      ambient.gain.setValueAtTime(0.1, t);
+      jump.gain.cancelScheduledValues(t);
+      jump.gain.setValueAtTime(0, t);
+      jump.gain.linearRampToValueAtTime(0.1, t + 0.02); // 0.2 in all, under the 0.4 cap
+      expect(() => verify(w)).toThrow(/cut to 0/);
+      w.dispose();
     });
 
     it('flags a spatial source wired around the port channel', async () => {

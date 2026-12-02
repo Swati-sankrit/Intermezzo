@@ -630,6 +630,14 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     - Run `npx tsc --noEmit` and the full suite once (`npx vitest --run`). Ensure all tests pass, ask the user if questions arise. Report properties added or restated, cases run and any counterexample in `docs/BUILD_LOG.md`
     - _Requirements: 20.1, 20.2, 20.3, 20.19_
 
+- [x] 26. Jump onset: cut ambient layers when a jump starts
+  - [x] 26.1 Implement the restated gain rule 5 and update the tests
+    - Implement the restated rule 5 in `gate/gainPlan.ts`: when a jump channel's rise begins, every non-fast-attack channel's gain goes to 0 at that audio-clock time (cancelling any fade in flight), and the jump's headroom is the cap minus the other fast-attack channels' current gains
+    - Update the affected gate property tests (`gateCap.gd23`, `gateCap.p14`, `gateReturn.gd24`, the rule 5 and headroom properties) and the jump-channel and `jumpSound` example tests to the new rule. None deleted, no coverage floor lowered, no `numRuns` reduced; "rising ramps checked" keeps counting all fast-attack rises
+    - Add one example test: in a Classic, Nightmare and Too Scary return with footsteps and candle active, the jump's gain reaches the cap by 20 to 30 ms
+    - Record counterexamples with seeds in `docs/BUILD_LOG.md`. Time limit 45 minutes: if not done by then, revert all changes for this task and implement Option B instead (start the jump after the ambient fade, `ambientFadeMs`) with its own example test. Run the full suite (`npx vitest --run`) once at the end
+    - _Requirements: 20.22, 20.15, 20.19_
+
 ## Notes
 
 - Only the taunts sub-tasks (14.1 to 14.6) and the sub-tasks postfixed with `*` in tasks 17 to 21 are optional. Property tests, unit tests and static scans for everything else are required, as the workspace testing rule demands.
@@ -644,6 +652,7 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
 - Task 23 (demo jumpscare, requirement 18) adds an optional `demo` input to the planner; the existing planner property tests do not set it and stay unchanged.
 - Task 24 (reader sound fixes, requirements 8.13, 8.14, 17.11 and 19) amends task 11.2; the Nightmare rule adds one planner input rule beside the demo rule, and the existing planner property tests stay unchanged.
 - Task 25 (Requirement 20) supersedes the remaining work of task 24.3 and the demo and Nightmare planner rules. It restates Properties 1, 2, 8, 10, 11, 12, 13, 16, 23 and 28 in place (none deleted), adds Property 37, and replaces coverage floors for removed features by floors for the new ones, none lowered.
+- Task 26 (Requirement 20.22, Option A) cuts ambient layers when a jump starts so the jump gets the full cap from its attack; it restates gain rule 5 and updates the gate tests in place, none deleted.
 
 ## Task Dependency Graph
 
@@ -694,7 +703,8 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     { "id": 41, "tasks": ["25.5"] },
     { "id": 42, "tasks": ["25.6"] },
     { "id": 43, "tasks": ["25.7"] },
-    { "id": 44, "tasks": ["25.8"] }
+    { "id": 44, "tasks": ["25.8"] },
+    { "id": 45, "tasks": ["26.1"] }
   ]
 }
 ```

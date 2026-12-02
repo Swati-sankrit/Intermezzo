@@ -46,10 +46,18 @@ function checkRises(w: World, ctx: FakeAudioContext, ref: Ref): void {
     if (!owner.jump) continue;
     w.flags.add('jumpRise');
     if (reduced) w.flags.add('reducedJump');
+    // Gain rule 5 (Requirement 20.22): the jump's headroom is the cap minus the OTHER FAST-ATTACK channels' gains, and every
+    // ambient (non-fast-attack) channel is 0 from the instant the jump's rise begins.
+    const fastNodes = new Set(w.ports.filter((p) => p.jump).map((p) => p.node));
+    const masterAt = ref.master === null ? 1 : ref.value(ref.master, c.atContextTime);
     let others = 0;
-    for (const n of ref.channels) if (n !== owner.node) others += ref.value(n, c.atContextTime);
-    const room = Math.max(0, Math.min(1, w.capModel) - others * (ref.master === null ? 1 : ref.value(ref.master, c.atContextTime)));
-    expect(c.value as number, `jump target at ctx time ${c.atContextTime}s: cap ${w.capModel} minus the others' ${others}`).toBeLessThanOrEqual(room + EPS);
+    for (const n of ref.channels) {
+      if (n === owner.node) continue;
+      if (fastNodes.has(n)) others += ref.value(n, c.atContextTime);
+      else expect(ref.value(n, c.atContextTime), `ambient channel ${n.gain.label} at the start (${c.atContextTime}s) of a jump rise: cut to 0`).toBeLessThanOrEqual(EPS);
+    }
+    const room = Math.max(0, Math.min(1, w.capModel) - others * masterAt);
+    expect(c.value as number, `jump target at ctx time ${c.atContextTime}s: cap ${w.capModel} minus the other fast-attack channels' ${others}`).toBeLessThanOrEqual(room + EPS);
   }
   w.mark = ctx.automation.length;
 }

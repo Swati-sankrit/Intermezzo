@@ -1250,6 +1250,25 @@
         "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
         "timestamp": 1796211397686
       }
+    ],
+    "26.1 Implement the restated gain rule 5 and update the tests": [
+      {
+        "executionId": "f0c50230-fac2-4841-9d84-8a5cb50e911b",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796213946746
+      },
+      {
+        "executionId": "f0c50230-fac2-4841-9d84-8a5cb50e911b",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796214749179
+      }
+    ],
+    "26. Jump onset: cut ambient layers when a jump starts": [
+      {
+        "executionId": "f0c50230-fac2-4841-9d84-8a5cb50e911b",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796214749259
+      }
     ]
   }
 }

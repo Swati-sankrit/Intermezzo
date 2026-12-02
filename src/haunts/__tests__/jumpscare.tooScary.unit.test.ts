@@ -42,7 +42,7 @@ class Rig {
   readonly engine;
   private listener: ((s: AttentionSignalLike) => void) | null = null;
 
-  constructor(mode: HauntMode, reduced: boolean) {
+  constructor(mode: HauntMode, reduced: boolean, withSting = true) {
     const factory = createFakeAudioContextFactory(this.time.clock);
     const left = document.createElement('div');
     const right = document.createElement('div');
@@ -79,7 +79,7 @@ class Rig {
         cb({ value: 'present', timestamp: this.time.clock.now() });
         return () => void (this.listener = null);
       },
-      haunts: [candle, footsteps, sting],
+      haunts: withSting ? [candle, footsteps, sting] : [candle, footsteps],
       effects: [jumpscare as unknown as ReturnEffect],
       gate: this.gate,
       settings,
@@ -179,8 +179,8 @@ afterEach(() => {
   rig?.dispose();
   rig = null;
 });
-async function ready(mode: HauntMode, reduced = false): Promise<Rig> {
-  rig = new Rig(mode, reduced);
+async function ready(mode: HauntMode, reduced = false, withSting = true): Promise<Rig> {
+  rig = new Rig(mode, reduced, withSting);
   await rig.ready();
   return rig;
 }
@@ -264,9 +264,9 @@ describe('the Too Scary Jump_Sound', () => {
     expect(all).toBeLessThanOrEqual(CAP + 1e-9);
     expect(jump).toBeGreaterThan(CAP - 1e-6);
     expect(jump).toBeLessThanOrEqual(CAP + 1e-9);
-    // The gain pass does not scale the jump below the cap: once the layers' 300 ms fade has ended, it holds the
-    // cap for the rest of the sound. (Before that, gain rule 5 holds it to the headroom left by the fading
-    // layers; see docs/BUILD_LOG.md, task 25.6.)
+    // Gain rule 5 (task 26.1): the footsteps are cut to 0 when the jump rise begins, but the Sting is a fast-attack
+    // channel and still counts in the jump's headroom. It is still fading (300 ms) at the return, so the jump holds
+    // the cap once that fade ends. (Without a Sting it reaches the cap within 30 ms: see the next describe.)
     const atCap = jumpAt.findIndex((g) => g > CAP - 1e-6);
     expect(atCap).toBeGreaterThan(-1);
     expect(atCap * 5).toBeLessThanOrEqual(400);
@@ -280,4 +280,50 @@ describe('the Too Scary Jump_Sound', () => {
     expect(jump).toBeLessThanOrEqual(CAP + 1e-9);
     expect(all).toBeLessThanOrEqual(CAP + 1e-9);
   });
+});
+
+describe('the jump onset cuts the ambient layers (task 26.1, Requirement 20.22)', () => {
+  // The Sting and the Jump_Sound both play slices of the recorded file (a buffer of this length); every other buffer
+  // source (footsteps) is an ambient layer.
+  const RECORDED_LENGTH = Math.round(8000 * 11.58);
+
+  it.each(['classic', 'nightmare', 'tooScary'] as const)(
+    '%s return with footsteps and candle active: the jump reaches the cap within 30 ms, the ambient layers are 0 from that instant, the sum never passes the cap',
+    async (mode) => {
+      const r = await ready(mode, false, false); // footsteps and candle, no Sting (a fast-attack channel counts in the headroom)
+      // Footsteps are really sounding at the moment of the return (so there is something to cut).
+      r.away();
+      r.advance(8000);
+      const ambientBefore = r.ctx.createdNodes
+        .filter((n): n is FakeBufferSourceNode => n instanceof FakeBufferSourceNode && n.buffer?.length !== RECORDED_LENGTH)
+        .reduce((a, n) => a + r.ctx.effectiveGainAt(n, r.ctx.currentTime), 0);
+      expect(ambientBefore).toBeGreaterThan(0.01);
+      r.present();
+      let atCap = -1;
+      let peakAll = 0;
+      let ambientAfterStart = 0;
+      for (let ms = 0; ms <= 400; ms += 5) {
+        const t = r.ctx.currentTime;
+        let jump = 0;
+        let all = 0;
+        let ambient = 0;
+        const jumps = new Set(r.jumpSources());
+        for (const n of r.ctx.createdNodes) {
+          if (!(n instanceof FakeBufferSourceNode)) continue;
+          const g = r.ctx.effectiveGainAt(n, t);
+          all += g;
+          if (jumps.has(n)) jump += g;
+          else if (n.buffer?.length !== RECORDED_LENGTH) ambient += g;
+        }
+        if (atCap < 0 && jump > CAP - 1e-6) atCap = ms;
+        peakAll = Math.max(peakAll, all);
+        ambientAfterStart = Math.max(ambientAfterStart, ambient);
+        r.advance(5);
+      }
+      expect(atCap).toBeGreaterThanOrEqual(0);
+      expect(atCap).toBeLessThanOrEqual(30);
+      expect(ambientAfterStart).toBeLessThanOrEqual(1e-9);
+      expect(peakAll).toBeLessThanOrEqual(CAP + 1e-9);
+    },
+  );
 });

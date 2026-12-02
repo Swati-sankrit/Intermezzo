@@ -440,6 +440,8 @@ async function runScenario(
   const seen = new Set<string>();
   /** Gain nodes of jump channels the controller opened and of Sting channels (found at the moment of the open): fast-attack channels. */
   const jumpNodes: FakeGainNode[] = [];
+  /** The jump channels only (not Stings): their rise cuts the ambient channels (task 26.1, gain rule 5). */
+  const cutNodes: FakeGainNode[] = [];
   const driver: ReturnDriver = createReturnDriver({
     gate, effects, scheduler, warn: (m) => void warnings.push(m),
     around(effectId, jumpSound, doOpen) {
@@ -452,6 +454,7 @@ async function runScenario(
         const gains = ctx === undefined ? [] : ctx.nodesOfKind('gain');
         if (ctx === undefined || gains.length !== before + 1) throw new Error('could not find the gain node of the jump channel');
         jumpNodes.push(gains[gains.length - 1] as FakeGainNode);
+        cutNodes.push(gains[gains.length - 1] as FakeGainNode);
         if (osReduced || appReduced) seen.add('jumpReducedRan');
       }
       return port;
@@ -574,6 +577,18 @@ async function runScenario(
         const fastMode = s.mode === 'nightmare' || s.mode === 'tooScary';
         const min = jump ? (reduced ? 0.3 : 0.02) : reduced ? 1 : fastMode ? 0.02 : 0.3;
         if (jump) tl.jumpRisesChecked++;
+        if (cutNodes.some((n) => n.gain === c.param)) {
+          // Gain rule 5 (Requirement 20.22): when a jump channel's rise begins, every non-fast-attack channel is already 0,
+          // and the jump's target fits the cap minus the other fast-attack channels' gains.
+          let fastOthers = 0;
+          for (const n of channels) {
+            if (n.gain === c.param || ctx.pathsToDestination(n).length === 0) continue;
+            const v = (n as FakeGainNode).gain.valueAt(c.atContextTime);
+            if (jumpNodes.includes(n as FakeGainNode)) fastOthers += v;
+            else expect(v, `ambient channel at the start (${c.atContextTime}s) of a jump rise: cut to 0`).toBeLessThanOrEqual(EPS);
+          }
+          expect(c.value as number, `jump target vs cap ${capModel} minus the other fast-attack channels' ${fastOthers}`).toBeLessThanOrEqual(capModel - fastOthers + EPS);
+        }
         // Fast-attack rises (the Sting's and the Jumpscare's) are checked rising ramps too: the whispers lead that used to
         // supply most of the ambient rises is gone, and the Sting alone gives about 590 per 700 runs.
         tl.risesChecked++;

@@ -33,7 +33,7 @@ export function runAudioPass(input: AudioPassInput): number | null {
   const scaled = scaleGains(effective, input.cap);
   const views = ports.map((p) => ({
     id: p.id, target: scaled.find((r) => r.key === p.id)?.gain ?? 0, sent: p.sent,
-    current: p.channel.currentGain(), inFlight: p.channel.inFlight(), fadeMs: p.fadeMs, fadeEndSec: p.fadeEndSec, jump: p.channel.fastAttack,
+    current: p.channel.currentGain(), inFlight: p.channel.inFlight(), fadeMs: p.fadeMs, fadeEndSec: p.fadeEndSec, jump: p.channel.fastAttack, jumpSound: p.channel.jumpSound,
   }));
   const plan = planGains({
     nowSec: input.nowSec, kind: input.kind, reduced: input.reduced, capDropped: input.capDropped,
