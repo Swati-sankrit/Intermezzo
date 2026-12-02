@@ -2,6 +2,15 @@
 
 A privacy-first, in-browser reading app. Book content never leaves the device.
 
+## Try it in 60 seconds
+
+1. Open [read-or-dread.vercel.app](https://read-or-dread.vercel.app) in Chrome.
+2. Click once anywhere to enable sound.
+3. Pick a Haunt mode.
+4. Open a book.
+5. Look away for 6 seconds.
+6. Look back.
+
 ## Dependency Licenses
 
 | Package | License | Purpose |
