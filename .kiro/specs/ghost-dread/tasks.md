@@ -638,6 +638,13 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     - Record counterexamples with seeds in `docs/BUILD_LOG.md`. Time limit 45 minutes: if not done by then, revert all changes for this task and implement Option B instead (start the jump after the ambient fade, `ambientFadeMs`) with its own example test. Run the full suite (`npx vitest --run`) once at the end
     - _Requirements: 20.22, 20.15, 20.19_
 
+- [x] 27. Top bar polish
+  - [x] 27.1 Restyle and extend the top-bar dropdowns
+    - (1) Remove the "Camera on" badge and the "Turn camera off" button (`CameraIndicator`); the Camera dropdown shows an ember dot labelled "Camera is on" inside its box while the attention status `cameraOn` is true. (2) Replace the Pace Guide button with a Pace Guide On/Off dropdown on the same setting as The Séance. (3) Give Pace, Haunt and Camera one shared `TopBarSelect` style (theme colours only, at least 44 px high, 4.5:1 text, focus ring). (4) Add `burnFor(control, prev, next, reducedMotion)` and the 800 ms Control_Burn (reduced motion: glow only)
+    - Example tests: the badge and the "Turn camera off" button are gone; the dot with label "Camera is on" shows inside the Camera control when `cameraOn` is true and not when false; the Pace dropdown toggles the guide and shares the setting with The Séance; `burnFor` returns `'burn'` only for Nightmare, Too Scary and Camera On, `'glow'` for those under reduced motion, and `null` otherwise and on restore
+    - No long-running commands. Run the full suite (`npx vitest --run`) once at the end
+    - _Requirements: 8.18, 8.19, 8.20, 8.21, 8.22, 8.23, 8.24, 8.25_
+
 ## Notes
 
 - Only the taunts sub-tasks (14.1 to 14.6) and the sub-tasks postfixed with `*` in tasks 17 to 21 are optional. Property tests, unit tests and static scans for everything else are required, as the workspace testing rule demands.
@@ -653,6 +660,7 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
 - Task 24 (reader sound fixes, requirements 8.13, 8.14, 17.11 and 19) amends task 11.2; the Nightmare rule adds one planner input rule beside the demo rule, and the existing planner property tests stay unchanged.
 - Task 25 (Requirement 20) supersedes the remaining work of task 24.3 and the demo and Nightmare planner rules. It restates Properties 1, 2, 8, 10, 11, 12, 13, 16, 23 and 28 in place (none deleted), adds Property 37, and replaces coverage floors for removed features by floors for the new ones, none lowered.
 - Task 26 (Requirement 20.22, Option A) cuts ambient layers when a jump starts so the jump gets the full cap from its attack; it restates gain rule 5 and updates the gate tests in place, none deleted.
+- Task 27 (top bar polish, requirement 8.18 to 8.25) changes only the top-bar controls; it adds example tests only, no new properties.
 
 ## Task Dependency Graph
 
@@ -704,7 +712,8 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     { "id": 42, "tasks": ["25.6"] },
     { "id": 43, "tasks": ["25.7"] },
     { "id": 44, "tasks": ["25.8"] },
-    { "id": 45, "tasks": ["26.1"] }
+    { "id": 45, "tasks": ["26.1"] },
+    { "id": 46, "tasks": ["27.1"] }
   ]
 }
 ```

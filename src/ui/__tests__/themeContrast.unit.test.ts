@@ -55,6 +55,23 @@ describe('theme contrast (WCAG AA, 4.5:1)', () => {
     });
   }
 
+  // Top-bar dropdowns (ghost-dread task 27.1, Requirements 8.19, 8.21). Text needs 4.5:1, borders and the dot 3:1.
+  const dropdownHover = blend(get('accent'), get('surface'), 0.12);
+  const dropdownBurn = blend(get('flame-glow'), get('surface'), 0.3);
+  const dropdownPairs: ReadonlyArray<readonly [string, string, string, number]> = [
+    ['label (--text-dim) on --bg', get('text-dim'), get('bg'), 4.5],
+    ['value (--text) on --surface', get('text'), get('surface'), 4.5],
+    ['value (--text) on the hover tint', get('text'), dropdownHover, 4.5],
+    ['value (--text) under the burn tint at peak', get('text'), dropdownBurn, 4.5],
+    ['border and chevron (--accent) on --surface', get('accent'), get('surface'), 3],
+    ['camera ember dot (--flame-mid) on --surface', get('flame-mid'), get('surface'), 3],
+    ['camera ember dot (--flame-mid) on --bg', get('flame-mid'), get('bg'), 3],
+  ];
+  for (const [label, fg, bg, min] of dropdownPairs) {
+    it(`top-bar dropdown: ${label} is at least ${min}:1`, () => {
+      expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(min);
+    });
+  }
   // Requirement 14.5: the Darkness at backgroundBrightness, and its Vignette edge (black at
   // `vignette` strength). Both are darker than the plain colours, so contrast can only rise.
   {

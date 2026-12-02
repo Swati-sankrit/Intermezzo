@@ -1,0 +1,121 @@
+/* Shared top-bar dropdown. Colours come from theme.css only.
+   Contrast: label --text-dim on --bg 5.9:1 and text --text on --surface 12.9:1 (see BUILD_LOG, task 27.1). */
+.top-bar-select {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.top-bar-select__label {
+  color: var(--text-dim);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.1;
+}
+.top-bar-select__box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 6.5rem;
+  border-radius: 8px;
+}
+.top-bar-select__select {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.5rem 2rem 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.top-bar-select--adorned .top-bar-select__select {
+  padding-left: 2rem;
+}
+.top-bar-select__select:hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.top-bar-select__select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.top-bar-select__chevron {
+  position: absolute;
+  right: 0.75rem;
+  color: var(--accent);
+  pointer-events: none;
+}
+/* Camera ember dot: inside the box, never faded with the bar (see ReaderView.css). */
+.top-bar-select__dot {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--flame-mid);
+  filter: drop-shadow(0 0 4px var(--flame-mid));
+  pointer-events: none;
+}
+/* Control_Burn: inside the box, no pointer input, one smooth run of about 800 ms. */
+.top-bar-select__burn {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--flame-glow) 30%, transparent);
+  box-shadow: inset 0 0 10px var(--flame-mid);
+  animation: top-bar-burn-fade 800ms ease-out both;
+}
+.top-bar-select__burn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, transparent 0%, var(--flame-core) 50%, transparent 100%) 0 0 / 60% 100% no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: top-bar-burn-run 800ms linear both;
+}
+.top-bar-select__spark {
+  position: absolute;
+  bottom: 4px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--flame-core);
+  opacity: 0;
+  animation: top-bar-spark 700ms ease-out both;
+}
+.top-bar-select__spark--0 { left: 18%; animation-delay: 40ms; }
+.top-bar-select__spark--1 { left: 40%; animation-delay: 120ms; }
+.top-bar-select__spark--2 { left: 62%; animation-delay: 80ms; }
+.top-bar-select__spark--3 { left: 82%; animation-delay: 160ms; }
+@keyframes top-bar-burn-fade {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes top-bar-burn-run {
+  from { background-position: -60% 0; }
+  to { background-position: 160% 0; }
+}
+@keyframes top-bar-spark {
+  0% { opacity: 0; transform: translateY(0); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-26px); }
+}
+/* Reduced motion: a warm glow that fades. No sparks, no sweep, no movement. */
+.top-bar-select--glow .top-bar-select__burn::before {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-bar-select__burn::before,
+  .top-bar-select__spark {
+    display: none;
+  }
+}

@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { visibleDialogs } from '../haunts/engine';
 import type { ReadingContext } from '../haunts/engine/returnTypes';
-import { CameraIndicator } from './CameraIndicator';
 import { ConsentDialog } from './ConsentDialog';
 import { NoticeBanner } from './NoticeBanner';
 import { HauntLayer } from './HauntLayer';
@@ -16,8 +15,7 @@ interface AttentionLayerProps {
   reading: ReadingContext;
   /** Library mode only: records reading stats from the attention signal. */
   stats?: StatsInput;
-  /** Receives the camera indicator so the caller can place it in the top bar. */
-  children: (cameraIndicator: ReactNode) => ReactNode;
+  children: () => ReactNode;
 }
 
 /**
@@ -25,7 +23,7 @@ interface AttentionLayerProps {
  * reading view (not the library) is mounted. Never blocks reading.
  */
 export function AttentionLayer({ suggestedSecs, reading, stats, children }: AttentionLayerProps) {
-  const { status, chooseCamera, setCameraOn, setIdleLimit, subscribeSignal } = useAttention();
+  const { status, chooseCamera, setIdleLimit, subscribeSignal } = useAttention();
 
   const { settings } = useHauntSettings();
   useStatsRecorder(stats, subscribeSignal);
@@ -50,7 +48,7 @@ export function AttentionLayer({ suggestedSecs, reading, stats, children }: Atte
         isError={isError}
         onDismiss={() => setDismissed(text)}
       />
-      {children(<CameraIndicator cameraOn={status.cameraOn} onTurnOff={() => void setCameraOn(false)} />)}
+      {children()}
       <HauntLayer subscribeSignal={subscribeSignal} cameraChoice={status.choice} reading={reading} />
     </>
   );

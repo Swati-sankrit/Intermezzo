@@ -3,6 +3,7 @@ import { AttentionLayer } from './AttentionLayer';
 import { ErrorBanner } from './ErrorBanner';
 import { HauntControl } from './HauntControl';
 import { NoticeBanner } from './NoticeBanner';
+import { PaceSelect } from './PaceSelect';
 import { PaceTimer } from './PaceTimer';
 import { ParagraphList } from './ParagraphList';
 import { ProgressBar } from './ProgressBar';
@@ -98,7 +99,7 @@ export function ReaderView({ session, library, onLeave, saveFailure = null, onDi
 
   return (
     <AttentionLayer suggestedSecs={r.suggestedSecs} reading={reading} stats={stats}>
-      {(cameraIndicator) => (
+      {() => (
         <div className="reader" onMouseMove={wake} onFocus={wake}>
           <header className={`reader__bar${awake ? ' reader__bar--awake' : ''}`}>
             <button type="button" className="reader__button" onClick={leave}>
@@ -108,16 +109,8 @@ export function ReaderView({ session, library, onLeave, saveFailure = null, onDi
               <ProgressBar progress={r.progress} />
             </div>
             <PaceTimer enabled={r.paceGuideEnabled} suggestedSeconds={r.suggestedSecs} />
-            <button
-              type="button"
-              className="reader__button"
-              aria-pressed={r.paceGuideEnabled}
-              onClick={r.togglePaceGuide}
-            >
-              Pace Guide: {r.paceGuideEnabled ? 'on' : 'off'}
-            </button>
+            <PaceSelect enabled={r.paceGuideEnabled} onChange={r.setPaceGuide} />
             <HauntControl />
-            {cameraIndicator}
           </header>
 
           <main className="reader__page" ref={wheelRef}>

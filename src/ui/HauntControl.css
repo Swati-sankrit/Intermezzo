@@ -1,32 +1,8 @@
-/* One bar child, so the bar's fade rules apply to the whole control. */
+/* One bar child. Its selects are TopBarSelect; the bar's fade rules (ReaderView.css) target them. */
 .haunt-control {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 0.25rem 0.75rem;
   min-width: 0;
-}
-
-.haunt-control__field {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.haunt-control__label {
-  color: var(--text-dim);
-}
-
-.haunt-control__select {
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--text-dim);
-  border-radius: 4px;
-  padding: 0.2rem 0.4rem;
-}
-
-.haunt-control__select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }

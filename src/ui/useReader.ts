@@ -126,12 +126,13 @@ export function useReader(session?: ReaderSession) {
     }));
   }, []);
 
-  const togglePaceGuide = useCallback(() => {
-    const next = { ...s, paceGuideEnabled: !s.paceGuideEnabled };
-    // The Profile is the source of truth for the pace guide.
-    sessionRef.current?.updateModel((m) => setPaceGuide(m, next.paceGuideEnabled));
-    setS(next);
-  }, [s]);
+  // The Profile is the source of truth for the pace guide, so a change made in The Séance shows here at once.
+  const paceGuideEnabled = session?.model.profile.paceGuideEnabled ?? s.paceGuideEnabled;
+  const setPaceGuideTo = useCallback((enabled: boolean) => {
+    sessionRef.current?.updateModel((m) => setPaceGuide(m, enabled));
+    setS((prev) => ({ ...prev, paceGuideEnabled: enabled }));
+  }, []);
+  const togglePaceGuide = useCallback(() => setPaceGuideTo(!paceGuideEnabled), [setPaceGuideTo, paceGuideEnabled]);
 
   const derived = useMemo(() => {
     if (!s.book) return { progress: 0, suggestedSecs: 1 };
@@ -157,7 +158,7 @@ export function useReader(session?: ReaderSession) {
     notice: s.notice,
     failure: s.failure,
     averagePace: s.averagePace,
-    paceGuideEnabled: s.paceGuideEnabled,
+    paceGuideEnabled,
     chapterComplete,
     hasNextChapter: !lastChapter,
     paragraphs,
@@ -166,5 +167,6 @@ export function useReader(session?: ReaderSession) {
     nextChapter,
     closeBook,
     togglePaceGuide,
+    setPaceGuide: setPaceGuideTo,
   };
 }

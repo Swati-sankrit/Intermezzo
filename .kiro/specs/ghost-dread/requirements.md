@@ -84,6 +84,7 @@ Assumptions:
 - **Event_Headroom**: The minimum gap, in decibels, between an Event_Sound's peak level and the combined level of all Continuous_Layers playing at the same instant.
 - **Demo_Mode**: The switch that is on when the page URL has the query parameter `demo=1`. It is the same switch as the Demo_Mode of haunted-shell (Requirement 18, `isDemoMode` in `src/ui/shell/ghostPlacement.ts`).
 - **Demo_Look_Away**: A Look_Away of at least 8000 ms.
+- **Control_Burn**: The short ember effect on a top-bar dropdown after a Nightmare, Too Scary or Camera On selection (Requirement 8, criteria 22 to 25).
 - **Forced_Jumpscare**: [Superseded by Requirement 20: every Jumpscare is now decided by the Scare_Threshold.] A Jumpscare planned by Requirement 18 (Demo_Mode, Demo_Look_Away, Classic or Nightmare, Reduced_Motion off) or Requirement 19 (Nightmare, Look_Away of at least 12000 ms, Reduced_Motion off). It ignores the history limit and the jump roll, and is still recorded in the history for later returns.
 
 ## Requirements
@@ -256,6 +257,14 @@ Assumptions:
 15. WHEN the reader chooses "On" in the "Camera" dropdown, THE Haunt_Control SHALL save the choice with `saveChoice` (`attention/storage`) as `camera` and SHALL start the camera only through the attention module, after the existing plain-words explanation, with the camera indicator visible while the camera is on.
 16. WHEN the reader chooses "Off" in the "Camera" dropdown, THE Haunt_Control SHALL save `no-camera` with `saveChoice`, stop the camera through the attention module, and the app SHALL fall back to tab-switch and idle detection.
 17. THE "Camera" dropdown and the Seance_Tab camera control SHALL show the same saved choice, and a change in one SHALL show in the other within 200 ms.
+18. THE reader top bar SHALL contain no separate "Camera on" badge and no "Turn camera off" button, and the "Camera" dropdown (On, Off) SHALL be the only camera control in the bar (amends criteria 4 and 15).
+19. WHILE the attention status `cameraOn` is true, THE "Camera" control SHALL show a glowing ember dot inside its box beside the selected value, with the accessible label "Camera is on"; WHILE `cameraOn` is false, THE "Camera" control SHALL show no dot. The dot SHALL follow the actual camera state, not the saved choice. This criterion satisfies the haunt-safety rule "show a visible indicator whenever the camera is on" and replaces the badge for it.
+20. THE reader top bar SHALL offer "Pace Guide" as a labelled native `<select>` dropdown (On, Off) in place of the toggle button, and the dropdown and the Seance_Tab pace guide control SHALL read and write the same setting, so that a change in one shows in the other within 200 ms.
+21. THE "Pace", "Haunt" and "Camera" dropdowns SHALL share one style: a native `<select>` with `appearance: none`, `--surface` background, a thin `--accent` border, a Cormorant Garamond label, an inline SVG chevron, rounded corners, a hover state, a visible `--accent` focus ring, the same height of at least 44 px, equal spacing, colours taken only from `theme.css`, and text contrast of at least 4.5:1 against its background.
+22. WHEN the reader changes the "Haunt" dropdown to Nightmare or Too Scary, or the "Camera" dropdown to On, THE changed control SHALL play one Control_Burn: an ember glow along its border, a few rising sparks and a scorched tint, fading in about 800 ms.
+23. THE Control_Burn SHALL play once per selection, SHALL NOT play when a saved value is restored or for any other value, SHALL stay inside the control's own box, SHALL ignore pointer input so that the control stays usable, and SHALL NOT flash more than 3 times per second.
+24. WHERE `prefers-reduced-motion` is set, THE Control_Burn SHALL be a warm glow that fades, with no sparks and no movement.
+25. THE burn rule `burnFor(control, prev, next, reducedMotion)` SHALL be a pure function that returns `'burn'` for Haunt changed to Nightmare or Too Scary, or Camera changed to On, when `prev` differs from `next` and `reducedMotion` is false; `'glow'` for the same changes when `reducedMotion` is true; and `null` otherwise, including on restore (`prev` undefined) and when `next` equals `prev`.
 
 ### Requirement 9: Safety rules for every effect
 

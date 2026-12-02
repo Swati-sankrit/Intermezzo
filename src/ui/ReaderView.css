@@ -109,7 +109,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reader__bar > * {
+  .reader__bar > *,
+  .haunt-control .top-bar-select__label,
+  .haunt-control .top-bar-select__select,
+  .haunt-control .top-bar-select__chevron {
     transition: none;
   }
 }

@@ -720,6 +720,13 @@ Changes:
 - **Optional `extraRandom` and `effects` (task 5.8, decided).** `EngineDeps.extraRandom` is the random source for the per-start `StartInfo.roll` and for the Return_Moment rolls. It is separate from `random`, so the lead and companion draw sequence (and Property 20) is unchanged. Default: a fixed-seed generator. `useHauntEngine` passes `Math.random`. `EngineDeps.effects` carries the Return effects from the registry (default none). `reading`, `evidence`, `spoiler` and `reducedMotion` are optional too, with no-op defaults, until task 6.2 passes the real ones. The optional inputs are declared in `EngineWiringDeps` (`returnTypes.ts`), and `engineWiring.ts` holds the defaults.
 - A layer is started at most once per look-away: the roster remembers the ids it started since the look-away began (`wasStarted`), so a mode round trip during one look-away does not play the knock twice (Req 1.3).
 
+### Top bar polish (Requirement 8, criteria 18 to 25)
+
+- `TopBarSelect` (`src/ui/TopBarSelect.tsx` and `.css`): shared styled wrapper for a label, a native `<select>` (`appearance: none`, `--surface`, `--accent` border, inline SVG chevron, min height 44 px, `--accent` focus ring) and an optional `adornment` slot. `HauntControl`, `CameraSelect` and the new `PaceSelect` all use it.
+- `CameraSelect` passes an ember dot (inline SVG, `role="img"`, `aria-label="Camera is on"`) as the adornment, shown only while `useAttentionStatus().cameraOn` is true. `CameraIndicator` (badge and "Turn camera off") is deleted and removed from `ReaderView`.
+- `PaceSelect` replaces the Pace Guide button in `ReaderView` and uses the same `togglePaceGuide` / profile setting as The Séance.
+- Burn: pure `burnFor(control, prev, next, reducedMotion)` in `src/ui/controlBurn.ts` returns `'burn' | 'glow' | null`. A small hook sets a class on the wrapper (`--burn` or `--glow`) for 800 ms. CSS keyframes on the wrapper draw the border glow, tint and a few sparks (`pointer-events: none`, no flashing above 3 per second); the reduced-motion rule keeps only the glow fade.
+
 ## Data Models
 
 ```ts
