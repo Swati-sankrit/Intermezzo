@@ -149,7 +149,8 @@ export function createGate(deps: GateDeps): Gate {
       },
       onTick: (cb, periodMs) => rec.ticks.onTick(cb, periodMs),
       playSting(spec) {
-        if (rec.closed || rec.faded || disposed || !soundOn) return false;
+        // Gentle has no sound at all (haunt-safety). Enforced here whatever a haunt file checks.
+        if (rec.closed || rec.faded || disposed || !soundOn || hauntMode === 'gentle') return false;
         return stings.play(rec.id, spec);
       },
       onAudibleChange(cb) {
@@ -212,7 +213,8 @@ export function createGate(deps: GateDeps): Gate {
     jumpBuffer: () => jumpSound.buffer(),
     beginReturnMoment: returns.begin,
     endReturnMoment: returns.end,
-    openReturn: returns.open,
+    // Gentle has no Return_Moment, so no ghost, jump sound or glitch can be opened (haunt-safety).
+    openReturn: (effectId, opts) => (hauntMode === 'gentle' ? null : returns.open(effectId, opts)),
     dispose() {
       if (disposed) return;
       disposed = true;

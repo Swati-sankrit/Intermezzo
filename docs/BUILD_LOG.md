@@ -1815,3 +1815,21 @@ No property was deleted and no `numRuns` was lowered.
 **Contrast (scripts/contrast.mjs).** label `--text-dim` on `--bg` 5.91; `--text` on `--surface` 12.86; on hover tint (#342a1c) 10.35; under burn tint at peak (#502719) 9.40; `--accent` border and chevron on `--surface` 8.08; ember dot `--flame-mid` on `--surface` 7.42, on `--bg` 7.99. All added to `themeContrast.unit.test.ts`.
 **Tests.** New `topBarSelect.unit.test.tsx` (12): burnFor table, burn class on the right control after a pick and not after restore or Classic, 800 ms end, glow under reduced motion, Too Scary warning, dot present/absent and following the real camera, no badge or "Turn camera off" or Pace Guide button, Pace dropdown shared with The Séance both ways. No existing test asserted the badge or buttons, so none changed. Properties added: none (examples only, as the task asks).
 **Runs.** `npx tsc -b` exit 0. Full suite once: 169 files, 1481 tests, none failing. After it, only the stub's listener type in the new test was corrected (tsc error); that file passes (12).
+
+## From the haunt-safety-reviewer custom agent: two small fixes (Gentle guard in the gate, camera dot fade)
+
+### 1. Gentle guard in the gate (defence in depth)
+- Finding: `playSting` and `openReturn` relied on each haunt file to stay quiet in Gentle.
+- Change in `src/haunts/engine/gate/gate.ts`: `playSting` returns false and `openReturn` returns null when the haunt mode is Gentle, whatever the haunt files check.
+- Example test: `src/haunts/engine/__tests__/gateGentle.unit.test.ts` (Classic plays the Sting and opens a return port; Gentle does neither). Passed.
+- Status: **RESOLVED.** The user chose to keep the guard. `gateCapWorld.ts:298` now expects `openReturn` to be null outside a Return_Moment and in Gentle (a deliberate rule change from the haunt-safety-reviewer custom agent). No other assertion, floor or property was changed. Full `npx vitest --run` after the change: 171 files, 1486 tests, all passed. Original failure, for the record: one existing property test failed. `src/haunts/engine/__tests__/gateCap.gd23.prop.test.ts` fails with 2 assertions. Cause: `gateCapWorld.ts:298` asserts "openReturn is null exactly outside a Return_Moment", and the gd23 scenarios include Gentle (drawn about 1 time in 10). In Gentle during a Return_Moment the new guard now returns null, so the model's expectation no longer holds. The second failure ("coverage: scripts contain every shape", expected 500 scenarios, got 2) comes from the first one aborting the run. No assertion was changed or weakened. Decision needed: the model in `gateCapWorld.ts` should expect null in Gentle as well, or the guard should be dropped.
+
+### 2. Camera dot stayed dimmed while the top bar faded
+- Finding: `ReaderView.css` faded every direct child of `.reader__bar`, including `.haunt-control`, which holds the camera dot (`.top-bar-select__dot` in `CameraSelect`). Opacity multiplies down the tree, so the dot was at 0.35 while the bar was faded. The rule `:not(.camera-indicator)` named a class that nothing uses, so it exempted nothing.
+- Fix in `src/ui/ReaderView.css`: the container `.haunt-control` is no longer faded. Its `.top-bar-select__label`, `.top-bar-select__select` and `.top-bar-select__chevron` are faded instead, with matching awake, hover and focus-within rules back to opacity 1. The dead `.camera-indicator` rule is removed. The existing reduced-motion block already listed those three parts.
+- Example test: `src/ui/__tests__/cameraDotFade.unit.test.ts`. jsdom does not apply imported CSS, so it reads the stylesheet rules and checks that no fading rule targets the container or the dot. It does not render the page, so it cannot see the computed opacity. Passed.
+
+### Run
+- `npx tsc -b`: no errors.
+- `npx vitest --run` (once): 171 files, 170 passed, 1 failed (`gateCap.gd23.prop.test.ts`, 2 tests). 1484 of 1486 tests passed. See item 1.
+- Counterexample: gd23 reached the assertion at `gateCapWorld.ts:298` in a Gentle scenario (shrunk script not captured; the seed was not recorded from the truncated output).

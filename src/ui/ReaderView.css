@@ -26,15 +26,22 @@
 }
 
 /* Fade the controls, not the bar, so the background stays solid. */
-/* The camera indicator is exempt: it stays at full opacity. */
-.reader__bar > *:not(.camera-indicator) {
+/* .haunt-control holds the camera dot. Opacity multiplies down the tree, so the container is never
+   faded: its label, select and chevron are, and the dot (.top-bar-select__dot) stays at full opacity. */
+.reader__bar > *:not(.haunt-control),
+.reader__bar .haunt-control .top-bar-select__label,
+.reader__bar .haunt-control .top-bar-select__select,
+.reader__bar .haunt-control .top-bar-select__chevron {
   opacity: 0.35;
   transition: opacity 600ms ease;
 }
 
 .reader__bar--awake > *,
 .reader__bar:hover > *,
-.reader__bar:focus-within > * {
+.reader__bar:focus-within > *,
+.reader__bar--awake .haunt-control :is(.top-bar-select__label, .top-bar-select__select, .top-bar-select__chevron),
+.reader__bar:hover .haunt-control :is(.top-bar-select__label, .top-bar-select__select, .top-bar-select__chevron),
+.reader__bar:focus-within .haunt-control :is(.top-bar-select__label, .top-bar-select__select, .top-bar-select__chevron) {
   opacity: 1;
 }
 

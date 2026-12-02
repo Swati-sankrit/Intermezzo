@@ -295,7 +295,9 @@ export class World {
         break;
       case 'rOpen': {
         const port = this.gate.openReturn('fx', { jumpSound: a.jump });
-        expect(port === null, 'openReturn is null exactly outside a Return_Moment').toBe(!this.ret.active);
+        // Rule change from the haunt-safety-reviewer custom agent: Gentle has no Return_Moment, so the gate
+        // opens no return port there either, even while a Return_Moment is running.
+        expect(port === null, 'openReturn is null outside a Return_Moment and in Gentle').toBe(!this.ret.active || this.mode === 'gentle');
         if (port !== null) this.newPort({ kind: 'return', jump: a.jump, audio: port.audio, closeFn: port.close, fadeFn: null, window: this.ret.window });
         break;
       }
