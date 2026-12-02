@@ -4,6 +4,6 @@
     "name": "Clean finish: no temp files left",
     "trigger": "Stop",
     "action": { "type": "command", "command": "git status --short | grep -iE 'tmp|scratch|measure' && echo 'WARNING: temporary files left behind' || echo 'Clean: no temporary files'" },
-    "enabled": false
+    "enabled": true
   }]
 }

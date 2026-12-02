@@ -6,6 +6,6 @@
     "matcher": "src/.*\\.(ts|tsx)$",
     "action": { "type": "command", "command": "npx vitest --run --changed" },
     "timeout": 180,
-    "enabled": false
+    "enabled": true
   }]
 }
