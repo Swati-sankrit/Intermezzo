@@ -11,7 +11,9 @@
  * sides of it, midpoints, cap-window edges and a 10 ms grid over the next 1.5 s.
  *  - combined gain <= the highest cap in force during the previous 50 ms (+1e-9, as in the existing cap
  *    property). The 50 ms window ends before the 100 ms of Req 9.5, so a new cap lands within 100 ms.
- *  - non-jump rises last >= 300 ms (>= 1000 ms reduced); jump rises >= 20 ms (>= 300 ms reduced).
+ *  - non-jump rises last >= 300 ms in Classic and Gentle and >= 20 ms in Nightmare and Too Scary (>= 1000 ms
+ *    reduced, every mode); jump rises >= 20 ms (>= 300 ms reduced). Task 25.7: the scripts carry a Haunt_Mode
+ *    and may change it.
  *  - a jump rise targets at most cap minus the other channels' gain at that moment.
  *  - openReturn is null exactly outside a Return_Moment; a rejected jump channel makes no node; a
  *    Return_Moment's channels are disconnected within 100 ms of its end (3000 ms guard included).
@@ -41,7 +43,7 @@ const tally: Record<FlagName | 'scenarios', number> = Object.fromEntries(
 ) as Record<FlagName | 'scenarios', number>;
 
 async function liveWorld(): Promise<World> {
-  const w = new World({ capText: '0.4', soundOn: true, osReduced: false, unlockAtStart: true, steps: [] });
+  const w = new World({ mode: 'classic', capText: '0.4', soundOn: true, osReduced: false, unlockAtStart: true, steps: [] });
   w.unlockTarget.dispatchEvent(new Event('pointerdown'));
   for (let i = 0; i < 8; i++) await Promise.resolve();
   return w;
@@ -186,4 +188,6 @@ describe('Property 23: the cap with spatial layers and a jump channel', () => {
 const COVER: Record<FlagName, number> = {
   jumpRise: 0.25, jumpPlaying: 0.25, capLow: 0.3, capHigh: 0.25, reducedJump: 0.12, soundToggleJump: 0.12, spatial: 0.85,
   several: 0.04, endWhileRising: 0.08, pannerMoved: 0.4, capChangeJump: 0.09,
+  // Task 25.7: measured 0.19 to 0.22 (fastModeRise) and 0.18 to 0.25 (classicRise) over 5 batches of 500.
+  fastModeRise: 0.15, classicRise: 0.15,
 };

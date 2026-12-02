@@ -296,7 +296,8 @@ describe('network and storage spies (Req 16.6, 16.7)', () => {
 
     send('away');
     const stage = view.container.ownerDocument.querySelector<HTMLElement>('.haunt-stage');
-    // Level 1 is running. Which haunt leads is random: the candle sets --glow-dim, whispers adds a layer.
+    // Level 1 is running. The candle is the only lead (task 25.5) and sets --glow-dim; a scary-mode layer
+    // (the Ghost) may add an element.
     const dimmed = stage?.style.getPropertyValue('--glow-dim') === '0.25';
     const layerAdded = [...(stage?.children ?? [])].some((region) => region.children.length > 1);
     expect(dimmed || layerAdded).toBe(true);

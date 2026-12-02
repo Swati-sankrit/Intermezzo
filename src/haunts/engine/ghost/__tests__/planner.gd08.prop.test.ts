@@ -2,53 +2,49 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { EMPTY_PLAN, planReturn, type ReturnInput } from '../returnPlanner';
 import { ghostDistance } from '../ghostDistance';
+import type { HauntMode } from '../mode';
 import type { ReturnPlan } from '../../returnTypes';
-import { classify, plannerInputArb, referencePlan, refAway } from './plannerReference';
+import { classify, CLOSE_UP, plannerInputArb, referencePlan, refScares } from './plannerReference';
 import { returnRollsArb } from './arbitraries';
 
 const NUM_RUNS = 300;
 const TIMEOUT_MS = 20_000;
 const SAMPLE_SIZE = NUM_RUNS;
 /**
- * Floors per 300 inputs. Measured over 300 batches of coverageSample() (mean / SD / min); z = (mean - floor) / SD.
- * Every floor is at least 6.5 SD below its mean; the positional counts have SD 0.
- *   mode:* 100 each, exact (floors 65/63/74)       reduced:on / off 150 each, exact (floors 108 / 104)
- *   history:empty 120 (floor 83), history:full 180 (floor 168), both exact
- *   away:9999   72.8 / 3.3 / 65  (floor 42, z 9.3)    away:10000 102.7 / 3.2 / 95 (floor 36, z 20.8)
- *   away:10001 102.7 / 3.0 / 92  (floor 39, z 21.2)
- *   qualifying 146.7 / 2.9 / 137 (floor 78, z 23.7)   not-qualifying 153.3 / 2.9 / 146 (floor 119, z 11.9)
- *   jump:classic 49.4 / 4.2 / 38 (floor 8, z 9.9)     jump:nightmare 57.7 / 3.7 / 45 (floor 29, z 7.7)
- *   jump:reduced 53.4 / 4.2 / 42 (floor 8, z 10.8)
- *   falsecalm:present 54.7 / 6.1 / 41 (floor 7, z 7.8)  falsecalm:absent 52.4 / 5.9 / 36 (floor 13, z 6.7)
- *   dirty 219.9 / 7.9 / 191 (floor 169, z 6.5)
- * Mode, history and reduced motion cannot reach z >= 4.5 with independent draws: the history floors 83 and
- * 168 together take 84% of the sample, and a third of 300 has SD 8 against floor 74. So coverageSample()
- * sets mode, history shape, reduced motion and the boundary away values by position; the rest is drawn.
+ * Floors per 300 inputs (Req 20 replacement table in the design; none lowered, each replacement at least the
+ * value it replaces). Measured counts are recorded in docs/BUILD_LOG.md (task 25.3).
+ * Mode, reduced motion and the boundary away values are set by position, so those counts have SD 0.
+ * `scare:each-scary-mode` counts inputs in Classic, Nightmare or Too Scary (the three modes that can scare).
  */
 const FLOORS: Record<string, number> = {
   'mode:gentle': 65,
   'mode:classic': 63,
   'mode:nightmare': 74,
+  'mode:tooScary': 83,
+  'scare:each-scary-mode': 168,
   'reduced:on': 108,
   'reduced:off': 104,
   qualifying: 78,
   'not-qualifying': 119,
-  'away:9999': 42,
-  'away:10000': 36,
-  'away:10001': 39,
+  'away:4999': 42,
+  'away:5000': 36,
+  'away:5001': 39,
   'jump:classic': 8,
   'jump:nightmare': 29,
   'jump:reduced': 8,
   'falsecalm:present': 7,
   'falsecalm:absent': 13,
-  'history:empty': 83,
-  'history:full': 168,
   dirty: 169,
 };
-
-const MODES = ['gentle', 'classic', 'nightmare'] as const;
-/** Ten away slots: 9999 x2, 10000 x3, 10001 x3, and two drawn from the generator. null means "use the drawn value". */
-const AWAY_SLOTS = [9999, 9999, 10_000, 10_000, 10_000, 10_001, 10_001, 10_001, null, null] as const;
+/** 100 mode slots (22 Gentle, 22 Classic, 25 Nightmare, 31 Too Scary), spread by a stride coprime with 100. */
+const MODE_SLOTS: readonly HauntMode[] = [
+  ...Array<HauntMode>(22).fill('gentle'),
+  ...Array<HauntMode>(22).fill('classic'),
+  ...Array<HauntMode>(25).fill('nightmare'),
+  ...Array<HauntMode>(31).fill('tooScary'),
+];
+/** Ten away slots: 4999 x3, 5000 x2, 5001 x2, and three drawn from the generator. null means "use the drawn value". */
+const AWAY_SLOTS = [4999, 4999, 4999, 5000, 5000, 5001, 5001, null, null, null] as const;
 /** Calm rolls with more values at or above 0.75, so a Jumpscare without a False_Calm is common enough. */
 const calmCoverageArb: fc.Arbitrary<number> = fc.oneof(
   { weight: 3, arbitrary: fc.constantFrom(0.75, 0.999999, 0.9, 0.8) },
@@ -56,27 +52,21 @@ const calmCoverageArb: fc.Arbitrary<number> = fc.oneof(
   { weight: 2, arbitrary: fc.constantFrom(NaN, -1, 1, 1.5, Infinity, -Infinity) },
 );
 
-/** SAMPLE_SIZE inputs. Mode, history shape, reduced motion and the boundary away values are set by position to cut variance. */
+/** SAMPLE_SIZE inputs. Mode, reduced motion and the boundary away values are set by position to cut variance. */
 function coverageSample(): ReturnInput[] {
-  const drawn = fc.sample(fc.tuple(plannerInputArb, calmCoverageArb, fc.integer({ min: 2, max: 4 })), SAMPLE_SIZE);
-  return drawn.map(([input, calm, fullLen], i): ReturnInput => {
-    // Two in five histories are empty, the other three in five hold at least two entries.
-    const history = i % 5 < 2 ? [] : input.history.length >= 2 ? input.history : Array<boolean>(fullLen).fill(false);
-    return {
-      ...input,
-      mode: MODES[i % 3],
-      awayMs: AWAY_SLOTS[i % AWAY_SLOTS.length] ?? input.awayMs,
-      history,
-      reducedMotion: Math.floor(i / 3) % 2 === 0,
-      rolls: { ...input.rolls, calm: i % 4 === 0 ? input.rolls.calm : calm },
-    };
-  });
+  const drawn = fc.sample(fc.tuple(plannerInputArb, calmCoverageArb), SAMPLE_SIZE);
+  return drawn.map(([input, calm], i): ReturnInput => ({
+    ...input,
+    mode: MODE_SLOTS[(i * 37) % 100],
+    awayMs: AWAY_SLOTS[i % AWAY_SLOTS.length] ?? input.awayMs,
+    reducedMotion: Math.floor(i / 3) % 2 === 0,
+    rolls: { ...input.rolls, calm: i % 4 === 0 ? input.rolls.calm : calm },
+  }));
 }
-
-type ReturnMode = 'classic' | 'nightmare';
+type ReturnMode = 'classic' | 'nightmare' | 'tooScary';
 const isReturnMode = (input: ReturnInput): input is ReturnInput & { mode: ReturnMode } => input.mode !== 'gentle';
 
-/** Non-Gentle inputs only. */
+/** Classic, Nightmare and Too Scary inputs only. */
 const returnInputArb = plannerInputArb.filter(isReturnMode);
 const gentleInputArb = plannerInputArb.map((input): ReturnInput => ({ ...input, mode: 'gentle' }));
 
@@ -89,6 +79,7 @@ const view = (plan: ReturnPlan) => ({
   jumpscare: plan.jumpscare,
   fade: plan.fade,
   glitch: plan.glitch,
+  shake: plan.shake,
   evidence: plan.evidence,
   spoiler: plan.spoiler,
 });
@@ -112,8 +103,8 @@ function parts(plan: ReturnPlan): Array<[string, number, number]> {
 
 describe('planReturn (ghost-dread)', () => {
   // Feature: ghost-dread, Property 8: Return plan bounds and determinism
-  // **Validates: Requirements 3.2, 3.3, 5.8, 11.4, 11.9, 11.16**
-  it('Property 8: Classic and Nightmare plans keep every duration and part inside its bounds', () => {
+  // **Validates: Requirements 3.2, 3.3, 5.8, 11.4, 11.9, 11.16, 20.13, 20.14**
+  it('Property 8: Classic, Nightmare and Too Scary plans keep every duration and part inside its bounds, and Too Scary has no False_Calm', () => {
     fc.assert(
       fc.property(returnInputArb, (input) => {
         const plan = planReturn(input);
@@ -130,14 +121,23 @@ describe('planReturn (ghost-dread)', () => {
         }
         if (plan.jumpscare !== null) {
           const j = plan.jumpscare;
-          const [min, max] = input.reducedMotion ? [1000, 1400] : [700, 1200];
+          const [min, max] = input.reducedMotion ? [1000, 1400] : CLOSE_UP[input.mode];
           expect(j.durationMs).toBeGreaterThanOrEqual(min);
           expect(j.durationMs).toBeLessThanOrEqual(max);
           expect(j.render).toBe(input.reducedMotion ? 'fade' : 'full');
           expect(j.startMs).toBe(plan.falseCalmMs ?? 0);
           expect(plan.ambientFadeMs).toBe(300);
           expect(plan.qualifying).toBe(true);
+          if (input.mode === 'tooScary') expect(plan.falseCalmMs).toBeNull();
+          // The shake: Too Scary with reduced motion off only, short.
+          if (input.mode === 'tooScary' && !input.reducedMotion) {
+            expect(plan.shake).not.toBeNull();
+            expect(plan.shake?.durationMs).toBeLessThanOrEqual(300);
+          } else {
+            expect(plan.shake).toBeNull();
+          }
         } else {
+          expect(plan.shake).toBeNull();
           expect(plan.ambientFadeMs).toBe(600);
         }
         expect(plan.ghostLingerMs).toBeLessThanOrEqual(plan.durationMs);
@@ -155,13 +155,13 @@ describe('planReturn (ghost-dread)', () => {
 
   // Feature: ghost-dread, Property 8: Return plan bounds and determinism
   // **Validates: Requirements 5.8, 11.2, 11.4, 11.9, 11.16**
-  it('Property 8: the plan equals an independent reference model, including for sanitised inputs', () => {
+  it('Property 8: the plan equals the independent reference model (the decision table), including for sanitised inputs', () => {
     fc.assert(
       fc.property(returnInputArb, (input) => {
         const plan = planReturn(input);
         const expected = referencePlan(input);
         expect(view(plan)).toEqual(expected);
-        expect(plan.qualifying).toBe(refAway(input.awayMs) >= 10_000);
+        expect(plan.qualifying).toBe(refScares(input));
         expect(plan.ghostStep).toBe(ghostDistance(input.lookAwayCount));
         expect(plan.glitch).toBeNull();
         expect(plan.evidence).toBeNull();
@@ -206,32 +206,28 @@ describe('planReturn (ghost-dread)', () => {
 
   // Feature: ghost-dread, Property 8: Return plan bounds and determinism
   // **Validates: Requirements 5.8, 11.4**
-  it('Property 8: qualifying flips exactly at 10000 ms away in both return modes', () => {
+  it('Property 8: qualifying and the Jumpscare flip exactly at 5000 ms away in each scary mode', () => {
     const base = (mode: ReturnMode, awayMs: number): ReturnInput => ({
       mode,
       awayMs,
-      history: [],
-      rolls: { jump: 0.9, calm: 0, calmLen: 0, jumpLen: 0, glitchLen: 0, flickers: 0, evidence: 0, evidenceMsg: 0, evidenceRun: 0, spoiler: 0 },
+      rolls: { calm: 0, calmLen: 0, jumpLen: 0, glitchLen: 0, flickers: 0, evidence: 0, evidenceMsg: 0, evidenceRun: 0, spoiler: 0 },
       reducedMotion: false,
       paragraph: 'A quiet paragraph.',
       lookAwayCount: 0,
       spoiler: null,
       messages: [],
     });
-    for (const mode of ['classic', 'nightmare'] as const) {
-      expect(planReturn(base(mode, 9999)).qualifying).toBe(false);
-      expect(planReturn(base(mode, 10_000)).qualifying).toBe(true);
-      expect(planReturn(base(mode, 10_001)).qualifying).toBe(true);
+    for (const mode of ['classic', 'nightmare', 'tooScary'] as const) {
+      expect(planReturn(base(mode, 4999)).qualifying).toBe(false);
+      expect(planReturn(base(mode, 4999)).jumpscare).toBeNull();
+      expect(planReturn(base(mode, 5000)).qualifying).toBe(true);
+      expect(planReturn(base(mode, 5000)).jumpscare).not.toBeNull();
+      expect(planReturn(base(mode, 5001)).jumpscare).not.toBeNull();
       expect(planReturn(base(mode, NaN)).qualifying).toBe(false);
       expect(planReturn(base(mode, -20_000)).qualifying).toBe(false);
       expect(planReturn(base(mode, Number.MAX_VALUE)).qualifying).toBe(true);
     }
-    // A low jump roll plans a Jumpscare only from 10000 ms.
-    const low = { ...base('nightmare', 9999), rolls: { ...base('nightmare', 0).rolls, jump: 0 } };
-    expect(planReturn(low).jumpscare).toBeNull();
-    expect(planReturn({ ...low, awayMs: 10_000 }).jumpscare).not.toBeNull();
   });
-
   // Feature: ghost-dread, Property 8: Return plan bounds and determinism
   // **Validates: Requirements 3.2, 11.4**
   it('Property 8: sanitised rolls give a valid plan for any numbers', () => {
@@ -239,14 +235,14 @@ describe('planReturn (ghost-dread)', () => {
     fc.assert(
       fc.property(
         returnRollsArb,
-        fc.record({ jump: anyNumber, calm: anyNumber, calmLen: anyNumber, jumpLen: anyNumber }),
+        fc.record({ calm: anyNumber, calmLen: anyNumber, jumpLen: anyNumber }),
         fc.boolean(),
         anyNumber,
-        (clean, wild, reduced, away) => {
+        fc.constantFrom<ReturnMode>('classic', 'nightmare', 'tooScary'),
+        (clean, wild, reduced, away, mode) => {
           const input: ReturnInput = {
-            mode: 'nightmare',
+            mode,
             awayMs: away,
-            history: [],
             rolls: { ...clean, ...wild },
             reducedMotion: reduced,
             paragraph: '',
@@ -255,7 +251,7 @@ describe('planReturn (ghost-dread)', () => {
             messages: [],
           };
           const plan = planReturn(input);
-          expect(view(plan)).toEqual(referencePlan({ ...input, mode: 'nightmare' }));
+          expect(view(plan)).toEqual(referencePlan({ ...input, mode }));
           expect(plan.durationMs).toBeGreaterThanOrEqual(2000);
           expect(plan.durationMs).toBeLessThanOrEqual(3000);
         },

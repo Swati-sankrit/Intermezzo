@@ -1,5 +1,6 @@
 /** Types and constants shared by the audio adapter files. */
 import type { HauntAudioContext } from '../hauntAudio';
+import type { HauntMode } from '../ghost/mode';
 import type { Unsubscribe } from '../types';
 import type { JumpPlayOptions } from './jumpPlayback';
 
@@ -23,6 +24,8 @@ export interface GainRamp {
   readonly fallMs?: number;
   /** Set by the gate's plan (rule 5) on the rise of a jump channel: the rise uses `planJumpAttack`. Ignored by other channels. */
   readonly jump?: boolean;
+  /** Set by the gate's plan outside Classic: the Haunt_Mode whose fade-in floor `planFadeIn` applies to a rise. */
+  readonly mode?: HauntMode;
 }
 
 export type ReadyCallback = (ctx: HauntAudioContext) => void;
@@ -30,6 +33,8 @@ export type ReadyCallback = (ctx: HauntAudioContext) => void;
 export interface AudioChannel {
   /** True only for a channel opened with `jumpSound: true`. Fixed at open. */
   readonly jumpSound: boolean;
+  /** True for a channel opened with `jumpSound` or `sting`: it may rise with the fast attack (gain rule 5). */
+  readonly fastAttack: boolean;
   /** Calls `cb` once when sound is possible, at once if it already is. */
   whenReady(cb: ReadyCallback): Unsubscribe;
   /** `target` is the gate's final, capped gain. Rising ramps last at least 300 ms (a jump channel's plan-marked rise: at least 20 ms). */
@@ -43,11 +48,17 @@ export interface AudioChannel {
    * attached and whose context is running. Each call makes a new source node. Stopped by `close()`.
    */
   playJump(buffer: AudioBuffer, opts: JumpPlayOptions): boolean;
+  /**
+   * Plays the Sting segment of `buffer` once. False (nothing played) unless this is a sting channel that
+   * is attached and whose context is running. `onEnd` runs once when the source ends or is stopped.
+   */
+  playSting(buffer: AudioBuffer, reduced: boolean, onEnd: () => void): boolean;
   /** Disconnects the channel. Safe to call twice. */
   close(): void;
 }
 
-export type UnlockEvent = 'pointerdown' | 'keydown';
+/** `click` and `touchend` are the gestures Safari accepts; `pointerdown` and `keydown` cover Chrome and Firefox. */
+export type UnlockEvent = 'pointerdown' | 'keydown' | 'click' | 'touchend';
 /** The slice of `window` used for Audio_Unlock. */
 export interface UnlockTarget {
   addEventListener(type: UnlockEvent, listener: () => void, capture: boolean): void;
@@ -59,12 +70,19 @@ export interface AudioAdapterDeps {
   createAudioContext: () => AudioContext;
   /** `null` when there is no window; then only `unlock()` can start audio. */
   eventTarget: UnlockTarget | null;
+  /**
+   * True when a gesture happened before this adapter existed (see gestureLatch.ts). The adapter
+   * then tries to unlock at once; if the browser refuses, it stays armed for the next gesture.
+   */
+  gestureSeen?: () => boolean;
   warn?: (msg: string) => void;
 }
 
 export interface OpenChannelOptions {
   /** A jump channel may rise with the short attack of `planJumpAttack`, and only when the gain plan asks for it. */
   readonly jumpSound?: boolean;
+  /** A gate-owned Sting channel: same fast attack and headroom rule as a jump channel, but allowed while away. */
+  readonly sting?: boolean;
 }
 
 export interface AudioAdapter {

@@ -1,5 +1,6 @@
 /** Scripts for ghost-dread Property 23: the actions, the scenario shape and the generators. */
 import fc from 'fast-check';
+import type { HauntMode } from '../types';
 
 export type Action =
   | { k: 'open' }
@@ -18,11 +19,14 @@ export type Action =
   | { k: 'ctx'; state: 'running' | 'suspended' | 'interrupted' }
   | { k: 'unlock'; via: 'pointerdown' | 'keydown' | 'api' }
   | { k: 'osReduced'; on: boolean }
-  | { k: 'appReduced'; on: boolean };
+  | { k: 'appReduced'; on: boolean }
+  | { k: 'mode'; mode: HauntMode };
 
 export interface Step { readonly a: Action; readonly dt: number }
 
 export interface Scenario {
+  /** The Haunt_Mode the gate starts in (task 25.7: the rise floor depends on it). */
+  readonly mode: HauntMode;
   readonly capText: string;
   readonly soundOn: boolean;
   readonly osReduced: boolean;
@@ -70,6 +74,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ k: fc.constant('unlock' as const), via: fc.constantFrom<'pointerdown' | 'keydown' | 'api'>('pointerdown', 'keydown', 'api') }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('osReduced' as const), on: fc.boolean() }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('appReduced' as const), on: fc.boolean() }) },
+  { weight: 2, arbitrary: fc.record({ k: fc.constant('mode' as const), mode: fc.constantFrom<HauntMode>('gentle', 'classic', 'nightmare', 'tooScary') }) },
 );
 
 /**
@@ -110,6 +115,7 @@ const openingArb: fc.Arbitrary<Step[]> = fc.record({
 });
 
 export const scenarioArb: fc.Arbitrary<Scenario> = fc.record({
+  mode: fc.constantFrom<HauntMode>('gentle', 'classic', 'nightmare', 'tooScary'),
   capText: capTextArb,
   soundOn: fc.oneof({ weight: 9, arbitrary: fc.constant(true) }, { weight: 1, arbitrary: fc.constant(false) }),
   osReduced: fc.oneof({ weight: 3, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }),

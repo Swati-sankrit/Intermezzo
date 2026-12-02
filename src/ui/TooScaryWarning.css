@@ -1,0 +1,26 @@
+/* One line, no overlay. --text on --surface 12.9:1; --bg on --accent 8.7:1. */
+.too-scary-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0;
+  font-family: system-ui, sans-serif;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.too-scary-warning__dismiss {
+  padding: 0.15rem 0.6rem;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0.25rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.too-scary-warning__dismiss:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

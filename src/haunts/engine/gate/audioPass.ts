@@ -3,6 +3,7 @@
  * asks `planGains` for the ramps, and sends them to the channels. Kept apart from gate.ts so the
  * gate stays small and tests can run the same pass against the real adapter.
  */
+import type { HauntMode } from '../ghost/mode';
 import type { RampKind } from './audioTypes';
 import { planGains } from './gainPlan';
 import type { PortRecord } from './portRecord';
@@ -20,6 +21,8 @@ export interface AudioPassInput {
   readonly cap: number;
   readonly reduced: boolean;
   readonly nowSec: number;
+  /** The Haunt_Mode, for the rise length. Default Classic. */
+  readonly mode?: HauntMode;
 }
 
 /** Runs one pass and updates each port's `sent`. Returns the deadline to keep for the next pass. */
@@ -30,11 +33,11 @@ export function runAudioPass(input: AudioPassInput): number | null {
   const scaled = scaleGains(effective, input.cap);
   const views = ports.map((p) => ({
     id: p.id, target: scaled.find((r) => r.key === p.id)?.gain ?? 0, sent: p.sent,
-    current: p.channel.currentGain(), inFlight: p.channel.inFlight(), fadeMs: p.fadeMs, fadeEndSec: p.fadeEndSec, jump: p.channel.jumpSound,
+    current: p.channel.currentGain(), inFlight: p.channel.inFlight(), fadeMs: p.fadeMs, fadeEndSec: p.fadeEndSec, jump: p.channel.fastAttack,
   }));
   const plan = planGains({
     nowSec: input.nowSec, kind: input.kind, reduced: input.reduced, capDropped: input.capDropped,
-    cap: input.cap, deadlineSec: input.deadlineSec, ports: views,
+    cap: input.cap, deadlineSec: input.deadlineSec, ports: views, mode: input.mode,
   });
   for (const a of plan.actions) {
     const p = ports.find((r) => r.id === a.id);

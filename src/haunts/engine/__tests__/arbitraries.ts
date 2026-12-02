@@ -197,7 +197,7 @@ export const volumeCapRawArb: fc.Arbitrary<unknown> = fc.oneof(
 
 export const hauntSettingsArb: fc.Arbitrary<HauntSettings> = fc.record({
   sound: fc.boolean(),
-  mode: fc.constantFrom<HauntMode>('gentle', 'classic', 'nightmare'),
+  mode: fc.constantFrom<HauntMode>('gentle', 'classic', 'nightmare', 'tooScary'),
   noticeSeen: fc.boolean(),
   headphonesTipSeen: fc.boolean(),
 });
@@ -262,7 +262,7 @@ export interface ModuleEntry {
 }
 
 const noop = (): void => {};
-const ID_POOL = ['candle', 'whispers', 'shadow', 'mirror'] as const;
+const ID_POOL = ['candle', 'footsteps', 'shadow', 'mirror'] as const;
 const CONTRACT_FIELDS = ['id', 'name', 'start', 'setLevel', 'stop'] as const;
 
 function validModule(id: string, name: string): Record<string, unknown> {

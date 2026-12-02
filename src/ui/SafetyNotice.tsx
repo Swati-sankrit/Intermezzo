@@ -1,5 +1,7 @@
 import { useId, useRef } from 'react';
 import { useFocusTrap } from './useFocusTrap';
+import { HAUNT_MODE_OPTIONS } from './shell/SeanceHaunt';
+import { TOO_SCARY_WARNING } from './TooScaryWarning';
 import { useHauntSettings } from './useHauntSettings';
 import './SafetyNotice.css';
 
@@ -12,7 +14,7 @@ export function SafetyNotice() {
   const headingId = useId();
   const textId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const { update } = useHauntSettings();
+  const { settings, update } = useHauntSettings();
   useFocusTrap(panelRef, true);
 
   return (
@@ -42,6 +44,27 @@ export function SafetyNotice() {
             reduced motion, the page uses soft fades instead.
           </p>
         </div>
+        <fieldset className="notice__modes">
+          <legend className="notice__legend">How haunted should it be?</legend>
+          {HAUNT_MODE_OPTIONS.map((o) => (
+            <div key={o.mode}>
+              <label className="notice__option">
+                <input
+                  type="radio"
+                  name="notice-haunt-mode"
+                  value={o.mode}
+                  checked={settings.mode === o.mode}
+                  onChange={() => update({ mode: o.mode })}
+                />
+                <span>
+                  <span className="notice__option-label">{o.label}</span>
+                  <span className="notice__option-text">{o.description}</span>
+                </span>
+              </label>
+              {o.mode === 'tooScary' && <p className="notice__warning">{TOO_SCARY_WARNING}</p>}
+            </div>
+          ))}
+        </fieldset>
         <div className="notice__actions">
           <button
             type="button"

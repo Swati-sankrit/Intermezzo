@@ -26,15 +26,15 @@ describe('ParagraphList', () => {
     expect(screen.getByTestId('active-paragraph').textContent).toBe('para 2');
   });
 
-  it('advances on click, Enter and Space; Space prevents default', () => {
+  it('advances on click and Enter; Space is left to useRevealInput so it is handled once', () => {
     const onAdvance = vi.fn();
     render(<ParagraphList paragraphs={paras(3)} activeIndex={0} onAdvance={onAdvance} />);
     const el = screen.getByTestId('active-paragraph');
     fireEvent.click(el);
     fireEvent.keyDown(el, { key: 'Enter' });
     const notCancelled = fireEvent.keyDown(el, { key: ' ' });
-    expect(onAdvance).toHaveBeenCalledTimes(3);
-    expect(notCancelled).toBe(false);
+    expect(onAdvance).toHaveBeenCalledTimes(2);
+    expect(notCancelled).toBe(true);
   });
 
   it('does not advance when disabled', () => {

@@ -64,6 +64,14 @@ const commands: AttentionCommands = {
   subscribeSignal: (cb) => getAttention().subscribe(cb),
 };
 
+/** The commands without starting anything, for controls that only act on a running controller. */
+export const attentionCommands: AttentionCommands = commands;
+
+/** Live status without starting the controller. */
+export function useAttentionStatus(): AttentionStatus {
+  return useSyncExternalStore(subscribeStatus, getStatus, getStatus);
+}
+
 /** Use once, in the reading view. Starts after first paint; stops on unmount. */
 export function useAttention(): { status: AttentionStatus } & AttentionCommands {
   useEffect(() => {

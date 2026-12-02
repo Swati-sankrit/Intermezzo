@@ -8,6 +8,11 @@
   line-height: 1.7;
 }
 
+/* Once the chapter is complete, the block follows the last chunk instead of sitting below the reading space. */
+.paragraph-list:has(+ .reader__complete) {
+  padding-bottom: 1.5rem;
+}
+
 @media (min-width: 640px) {
   .paragraph-list {
     font-size: 1.25rem;
@@ -26,6 +31,14 @@
   animation: paragraph-reveal 400ms ease-out both;
   border-radius: 4px;
   cursor: pointer;
+}
+
+.paragraph-list__chunk-p {
+  margin: 0 0 1.5em;
+}
+
+.paragraph-list__chunk-p:last-child {
+  margin-bottom: 0;
 }
 
 .paragraph-list__item--active[aria-disabled='true'] {

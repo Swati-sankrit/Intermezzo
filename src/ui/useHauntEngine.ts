@@ -10,6 +10,7 @@ import {
   type Unsubscribe,
   type VisualHosts,
 } from '../haunts/engine';
+import { gestureSeen } from '../haunts/engine/gate/gestureLatch';
 import type { ReadingContext } from '../haunts/engine/returnTypes';
 import { getHauntSettingsStore } from './hauntSettingsStore';
 import { measureRegions } from './measureRegions';
@@ -39,7 +40,6 @@ export function useHauntEngine(
   settings: HauntSettings,
   gateRef: { current: Gate | null },
   reading: ReadingContext,
-  demo = false,
 ): void {
   useEffect(() => {
     if (hosts === null) return;
@@ -50,6 +50,8 @@ export function useHauntEngine(
       audio: {
         createAudioContext: () => new AudioContext(),
         eventTarget: hasWindow ? window : null,
+        // The click that opened the book came before this gate existed; the latch remembers it.
+        gestureSeen,
       },
       hosts,
       storage: getStorage(),
@@ -85,7 +87,6 @@ export function useHauntEngine(
       // A getter: the column and viewport can change between haunt starts.
       regions: measureRegions,
       extraRandom: Math.random,
-      demo,
       warn,
     });
     engine.start();
@@ -94,7 +95,7 @@ export function useHauntEngine(
       gate.dispose();
       if (gateRef.current === gate) gateRef.current = null;
     };
-  }, [hosts, subscribeSignal, gateRef, reading, demo]);
+  }, [hosts, subscribeSignal, gateRef, reading]);
 
   const { sound } = settings;
   useEffect(() => {

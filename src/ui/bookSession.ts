@@ -95,8 +95,12 @@ export function progressFor(
   complete: boolean,
 ): number {
   const total = countTotalParagraphs(book, splitIntoParagraphs);
-  const abs = absoluteIndex(book, at, splitIntoParagraphs) + (complete ? 1 : 0);
-  return calculateProgress(abs, total);
+  // A finished chapter adds the paragraphs from the position to its end: the last chunk's paragraphs
+  // (1 when the position is the last paragraph, as in positions saved before chunks).
+  const left = complete
+    ? Math.max(1, splitIntoParagraphs(book.chapters[at.chapterIndex]?.text ?? '').length - at.paragraphIndex)
+    : 0;
+  return calculateProgress(absoluteIndex(book, at, splitIntoParagraphs) + left, total);
 }
 
 /** Save the Position; when the last paragraph of the book is done, also move it to `finished`. */

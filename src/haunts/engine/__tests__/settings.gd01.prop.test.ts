@@ -39,7 +39,7 @@ function expectedMode(mode: string | null, legacy: string | null): HauntMode {
 describe('Haunt mode resolution and settings round trip', () => {
   // Feature: ghost-dread, Property 1: Haunt mode resolution and settings round trip
   // **Validates: Requirements 8.2, 8.7, 8.8, 8.9**
-  it('Property 1: resolveMode returns one of the three modes by the stated rules', () => {
+  it('Property 1: resolveMode returns one of the four modes by the stated rules', () => {
     fc.assert(
       fc.property(modeRawArb, legacyRawArb, (m, l) => {
         const out = resolveMode(m.raw, l.raw);
@@ -86,7 +86,7 @@ describe('Haunt mode resolution and settings round trip', () => {
   // **Validates: Requirements 8.7, 8.9**
   it('Property 1: the generated inputs reach every mode case and legacy case', () => {
     const seen = { runs: 0, missing: 0, valid: 0, other: 0, lMissing: 0, lTrue: 0, lFalse: 0, lOther: 0,
-      migrate: 0, modes: { gentle: 0, classic: 0, nightmare: 0 } };
+      migrate: 0, modes: { gentle: 0, classic: 0, nightmare: 0, tooScary: 0 } };
     fc.assert(
       fc.property(modeRawArb, legacyRawArb, hauntSettingsArb, (m, l, s) => {
         seen.runs++;

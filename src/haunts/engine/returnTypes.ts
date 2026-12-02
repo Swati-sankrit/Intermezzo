@@ -23,7 +23,7 @@ export interface EvidencePatch {
 export interface ReturnPlan {
   /** 0 (Gentle) or 1..3000. */
   readonly durationMs: number;
-  /** awayMs >= 10_000 in Classic or Nightmare. */
+  /** awayMs >= 5000 in Classic, Nightmare or Too Scary. */
   readonly qualifying: boolean;
   /** At most 800. */
   readonly ambientFadeMs: number;
@@ -35,6 +35,8 @@ export interface ReturnPlan {
   readonly jumpscare: { startMs: number; durationMs: number; render: 'full' | 'fade' } | null;
   /** durationMs in [100, 1000), flickers 1..3. */
   readonly glitch: { startMs: number; durationMs: number; flickers: number } | null;
+  /** Too Scary Jumpscare with reduced motion off only; at most 300 ms. The gate renders it (task 25.6). */
+  readonly shake: { durationMs: number } | null;
   /** Reduced-motion replacement, at least 500 ms. */
   readonly fade: { startMs: number; durationMs: number } | null;
   /** durationMs at most 1500. */
@@ -56,6 +58,11 @@ export interface ReturnVisualOut extends VisualOut {
   createOverlay(kind: OverlayKind): VisualLayer;
   /** Tear bands and colour shift over the page. Text content is never changed. */
   runGlitch(spec: GlitchSpec): { grantedFlickers: number };
+  /**
+   * A short decaying translate of the reader page (transform only, at most 300 ms and 6 px). The gate plans
+   * it with `planShake`: nothing under reduced motion, once per port, and it ends with the Return_Moment.
+   */
+  shake(spec: { durationMs: number }): void;
 }
 
 export interface ReturnPort {
@@ -154,9 +161,4 @@ export interface EngineWiringDeps {
    * the lead and companion draw sequence is unchanged. Default: a fixed-seed generator.
    */
   extraRandom?(): number;
-  /**
-   * Demo_Mode (`?demo=1`), read once by the UI. When true, a Qualifying look-away of
-   * at least 8000 ms in Classic or Nightmare always gets the Jumpscare. Default: false.
-   */
-  demo?: boolean;
 }

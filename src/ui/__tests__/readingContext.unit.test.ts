@@ -139,3 +139,16 @@ describe('no-op hosts', () => {
     expect(NOOP_SPOILER_HOST.hide()).toBeUndefined();
   });
 });
+
+describe('createReadingContext with a multi-paragraph chunk', () => {
+  it('reads through the chunk end and never past it; activeParagraph is the chunk text', () => {
+    const store = makeStore({ book, chapterIndex: 0, paragraphIndex: 0, lastParagraphIndex: 1 });
+    const ctx = createReadingContext(store.get, store.subscribe);
+    expect(ctx.readSoFar().text).toBe('a1 first.\n\na2 second.');
+    expect(ctx.readSoFar().text).not.toContain('a3');
+    expect(ctx.activeParagraph()).toBe('a1 first.\n\na2 second.');
+    store.set({ book, chapterIndex: 0, paragraphIndex: 2 });
+    expect(ctx.readSoFar().text).toBe('a1 first.\n\na2 second.\n\na3 third.');
+    expect(ctx.activeParagraph()).toBe('a3 third.');
+  });
+});

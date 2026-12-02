@@ -1,4 +1,5 @@
 import { buildPulseTrain } from './engine/ghost/pulses';
+import { footstepGain } from './engine/ghost/modeProfile';
 import { azimuthToPosition, footstepSpec } from './engine/ghost/spatial';
 import type {
   AudioOut, HauntAudioContext, HauntBufferSource, HauntLevel, HauntMode, HauntNode, HauntPanner,
@@ -8,7 +9,7 @@ import type {
 export const id = 'footsteps';
 export const name = 'Footsteps in the room';
 export const role = 'layer' as const;
-export const modes: readonly HauntMode[] = ['classic', 'nightmare'];
+export const modes: readonly HauntMode[] = ['classic', 'nightmare', 'tooScary'];
 export const minLevel: HauntLevel = 1;
 
 const TICK_MS = 500;
@@ -25,6 +26,12 @@ const STEPS_PER_LOOP = 4;
 const ATTACK_MS = 30;
 const PEAK = 0.9;
 const LOWPASS_HZ = 1100;
+/**
+ * The layer asks for no gain for this long after it is built, so the away Sting (at most 1.5 s) has the
+ * whole Volume_Cap to itself; the gate shares the cap between channels that ask at the same time, and
+ * Too Scary's Sting must reach the cap (ghost-dread 20.8).
+ */
+const GAIN_DELAY_S = 1.5;
 
 let audio: AudioOut | null = null;
 let cancelReady: Unsubscribe | null = null;
@@ -34,6 +41,10 @@ let nodes: HauntNode[] = [];
 let source: HauntBufferSource | null = null;
 let spatial: HauntSpatialPanner | null = null;
 let currentLevel: HauntLevel = 1;
+let currentMode: HauntMode = 'classic';
+/** False until the Sting's window has passed; the layer asks for no gain until then. */
+let gainDue = false;
+let builtAt = 0;
 /** Walk model: azimuth is startDeg + degPerSec * (time - startTime). */
 let startDeg = 0;
 let startTime = 0;
@@ -41,6 +52,18 @@ let degPerSec = 0;
 
 function azimuthAt(t: number): number {
   return startDeg + degPerSec * (t - startTime);
+}
+
+function requestGain(): void {
+  if (gainDue) audio?.setGain(footstepGain(currentMode, currentLevel));
+}
+
+function onTick(): void {
+  if (!gainDue && ctxRef && ctxRef.currentTime - builtAt >= GAIN_DELAY_S) {
+    gainDue = true;
+    requestGain();
+  }
+  schedulePositions();
 }
 
 function schedulePositions(): void {
@@ -77,6 +100,7 @@ function makeLoop(ctx: HauntAudioContext): AudioBuffer {
 
 function build(ctx: HauntAudioContext): void {
   ctxRef = ctx;
+  builtAt = ctx.currentTime;
   const spec = footstepSpec(currentLevel);
   const src = track(ctx.createBufferSource());
   src.buffer = makeLoop(ctx);
@@ -115,6 +139,7 @@ function build(ctx: HauntAudioContext): void {
 export function start(level: HauntLevel, a: AudioOut, _v: VisualOut, info?: StartInfo): void {
   audio = a;
   currentLevel = level;
+  currentMode = info?.mode ?? 'classic';
   nodes = [];
   source = null;
   spatial = null;
@@ -123,9 +148,10 @@ export function start(level: HauntLevel, a: AudioOut, _v: VisualOut, info?: Star
   startDeg = roll * 360;
   startTime = 0;
   degPerSec = footstepSpec(level).degPerSec;
-  a.setGain(footstepSpec(level).gain);
+  gainDue = false;
+  a.setGain(0);
   cancelReady = a.whenReady(build);
-  cancelTick = a.onTick(schedulePositions, TICK_MS);
+  cancelTick = a.onTick(onTick, TICK_MS);
 }
 
 export function setLevel(level: HauntLevel): void {
@@ -138,7 +164,7 @@ export function setLevel(level: HauntLevel): void {
   currentLevel = level;
   const spec = footstepSpec(level);
   degPerSec = spec.degPerSec;
-  audio?.setGain(spec.gain);
+  requestGain();
   if (ctxRef && source) {
     source.playbackRate.setValueAtTime(spec.stepsPerSec, ctxRef.currentTime);
     schedulePositions();

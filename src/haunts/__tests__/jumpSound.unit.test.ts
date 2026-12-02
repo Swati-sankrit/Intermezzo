@@ -95,7 +95,7 @@ class Rig {
     this.time.scheduler.advance(ms);
   }
   /** A Return_Moment in which the jumpscare begins `startMs` after the moment began. */
-  beginMoment(mode: 'classic' | 'nightmare' | 'gentle', startMs = 500, p = JUMP_PLAN): { began: number } {
+  beginMoment(mode: 'classic' | 'nightmare' | 'tooScary' | 'gentle', startMs = 500, p = JUMP_PLAN): { began: number } {
     const began = this.contexts.length > 0 ? this.ctx.currentTime : 0;
     this.gate.beginReturnMoment();
     this.advance(startMs);
@@ -145,7 +145,7 @@ async function ready(o: RigOptions = {}): Promise<Rig> {
   return rig;
 }
 
-describe.each(['classic', 'nightmare'] as const)('Jump_Sound in %s', (mode) => {
+describe.each(['classic', 'nightmare', 'tooScary'] as const)('Jump_Sound in %s', (mode) => {
   it('plays once, from 0.03 s, with an attack of 20 ms or more, under the cap, and fades out inside 3 s', async () => {
     const r = await ready();
     expect(r.gate.jumpBuffer()).not.toBeNull();
@@ -207,7 +207,7 @@ describe('Jump_Sound in Gentle', () => {
       gate: r.gate, effects: [jumpscare as unknown as ReturnEffect], scheduler: r.time.scheduler, warn: () => undefined,
     });
     const planned = driver.begin(
-      { mode: 'gentle' as unknown as 'classic', awayMs: 30_000, lookAwayCount: 2, jump: 0, calm: 0.5, rest: 0.5 },
+      { mode: 'gentle' as unknown as 'classic', awayMs: 30_000, lookAwayCount: 2, calm: 0.5, rest: 0.5 },
       false,
       () => undefined,
     );
@@ -330,7 +330,7 @@ describe('Jump_Sound only during a Return_Moment', () => {
 });
 
 describe('Jump_Sound through the real return controller (Task 20.4)', () => {
-  const ARGS = { mode: 'classic' as const, awayMs: 30_000, lookAwayCount: 2, jump: 0, calm: 0.5, rest: 0.5 };
+  const ARGS = { mode: 'classic' as const, awayMs: 30_000, lookAwayCount: 2, calm: 0.5, rest: 0.5 };
   async function running(): Promise<{ r: Rig; driver: ReturnType<typeof createReturnDriver>; began: number; startMs: number; durationMs: number }> {
     const r = await ready();
     const driver = createReturnDriver({

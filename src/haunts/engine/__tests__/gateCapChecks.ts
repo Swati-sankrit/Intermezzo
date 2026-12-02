@@ -36,8 +36,13 @@ function checkRises(w: World, ctx: FakeAudioContext, ref: Ref): void {
     if (!((c.value as number) > (prev.value as number) + 1e-12)) continue;
     const reduced = w.reduced;
     const dur = c.effectiveTime - c.atContextTime;
-    const min = owner.jump ? (reduced ? 0.3 : 0.02) : reduced ? 1 : 0.3;
-    expect(dur, `${c.param.label} rise ${prev.value} to ${c.value} (jump channel: ${owner.jump}, reduced: ${reduced})`).toBeGreaterThanOrEqual(min - EPS);
+    // Property 23 (task 25.7): a non-jump rise lasts at least 300 ms in Classic (and Gentle, which has no sound
+    // layer) and at least 20 ms in Nightmare and Too Scary; 1000 ms under reduced motion in every mode. The mode is
+    // the one in force when the rise was planned (checks run after every action and timer stop).
+    const fastMode = w.mode === 'nightmare' || w.mode === 'tooScary';
+    const min = owner.jump ? (reduced ? 0.3 : 0.02) : reduced ? 1 : fastMode ? 0.02 : 0.3;
+    expect(dur, `${c.param.label} rise ${prev.value} to ${c.value} (jump channel: ${owner.jump}, reduced: ${reduced}, mode: ${w.mode})`).toBeGreaterThanOrEqual(min - EPS);
+    if (!owner.jump && !reduced) w.flags.add(fastMode ? 'fastModeRise' : 'classicRise');
     if (!owner.jump) continue;
     w.flags.add('jumpRise');
     if (reduced) w.flags.add('reducedJump');

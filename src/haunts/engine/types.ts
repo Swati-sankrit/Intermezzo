@@ -69,6 +69,18 @@ export interface AudioOut {
    * fades out. Gate-owned, so haunt files need no timers.
    */
   onTick(cb: () => void, periodMs: number): Unsubscribe;
+  /**
+   * Plays the away Sting once: a short gate-owned segment of the recorded sound, allowed while the
+   * reader is away (unlike the Jump_Sound). `gain` is a requested absolute gain, 0 to 1; the gate
+   * enforces the attack (at least 20 ms), the headroom rule and the Volume_Cap. Returns false and plays
+   * nothing before the unlock, with Sound off, after `fadeOut` or `close`, or when the sound did not load.
+   * It stops when the port closes or fades, Sound turns off, or the gate is disposed.
+   */
+  playSting(spec: StingSpec): boolean;
+}
+
+export interface StingSpec {
+  readonly gain: number;
 }
 
 export interface GlowControl {
@@ -106,6 +118,8 @@ export interface Gate {
   fadeOutAll(requestedMs: number): number;
   setSoundEnabled(on: boolean): void;
   setReducedMotion(on: boolean): void;
+  /** The current Haunt_Mode. Sets the fade-in floor of rising gain ramps (20 ms Nightmare and Too Scary, else 300 ms). */
+  setHauntMode(mode: HauntMode): void;
   /** Re-read the Volume_Cap from storage. Also called on the `storage` event. */
   refreshVolumeCap(): void;
   /** Create and resume the AudioContext. Called by the first-gesture listener. */

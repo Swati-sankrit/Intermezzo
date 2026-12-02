@@ -3,6 +3,7 @@ import type { Profile } from '../../library/model';
 import { SeanceCamera } from './SeanceCamera';
 import { SeanceHaunt } from './SeanceHaunt';
 import { SeanceProfile, type SeanceProfileProps } from './SeanceProfile';
+import { SeanceSound } from './SeanceSound';
 import { SeanceVolume } from './SeanceVolume';
 import '../theme.css';
 import '../LibraryScreen.css';
@@ -35,6 +36,7 @@ export function SeanceTab({ profile, actions, message, loading, onClearData }: S
       />
       <SeanceHaunt />
       <SeanceCamera />
+      <SeanceSound />
       <SeanceVolume />
     </section>
   );

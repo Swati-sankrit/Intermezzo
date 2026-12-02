@@ -9,11 +9,20 @@
  *
  * The reference model below is written from the requirements and keeps its own state (signal, mode,
  * look-away start, chapter count). It reads the engine only through `getState()` and the fakes' records.
+ *
+ * Task 25.7: the REAL knock and Sting layers (src/haunts/knock.ts, sting.ts) run next to the fake ones, so the
+ * clause "the knock source is scheduled once per look-away, at 12000 ms in Classic and 6000 ms in Nightmare and
+ * Too Scary, and the Sting starts once per look-away in a scary mode; Gentle starts neither" is checked on the
+ * real files. Their audio is the fake gate's port, with `whenReady` answered at once by a recording context
+ * (so the knock's buffer source and its `start` time are seen) and `playSting` recorded.
  */
+import * as realKnock from '../../knock';
+import * as realSting from '../../sting';
 import { createHauntEngine } from '../engine';
+import type { HauntAudioContext } from '../hauntAudio';
 import { createSettingsStore } from '../settings';
 import type { ReadingContext, ReturnEffect, ReturnPlan } from '../returnTypes';
-import type { AttentionSignalLike, Haunt, HauntLevel, HauntMode, StartInfo } from '../types';
+import type { AttentionSignalLike, AudioOut, Haunt, HauntLevel, HauntMode, StartInfo } from '../types';
 import { createFakeEvidenceHost, createFakeGate, createFakeReading, createFakeSpoilerHost, createFakeTime } from './fakes';
 import { MODES, modesAllow } from './engineGd28Script';
 import type { ModesSpec, Op, Script } from './engineGd28Script';
@@ -26,6 +35,8 @@ const END_SLACK_MS = 100;
 const HARD_END_MS = 3000;
 /** Designed ambient fade requests at `present`: the plain return, the jump return, and the engine's own fade. */
 const DESIGNED_FADES = [300, 600];
+/** Property 28 (task 25.7): knock time per scary mode, from the requirements (not from modeProfile.ts). */
+const KNOCK_MS: Partial<Record<HauntMode, number>> = { classic: 12_000, nightmare: 6000, tooScary: 6000 };
 
 export interface Gd28Stats {
   momentStarted: boolean;
@@ -39,6 +50,13 @@ export interface Gd28Stats {
   returnToEarlierChapter: boolean;
   reducedDuringMoment: boolean;
   stopMidMoment: boolean;
+  /** The real knock was scheduled in Classic, and in Nightmare or Too Scary. */
+  knockClassic: boolean;
+  knockFast: boolean;
+  /** The real Sting played in Too Scary. */
+  stingTooScary: boolean;
+  /** A Return_Moment began in Too Scary. */
+  tooScaryMoment: boolean;
 }
 
 interface Instance {
@@ -49,6 +67,9 @@ interface Instance {
   stoppedAt: number | null;
   /** Time by which this instance must be stopped, set when it first runs against the rules. */
   deadline: number | null;
+  /** Real layers only: knock buffer sources started (delay from `start`, in ms) and Sting plays asked for. */
+  knockStarts: number[];
+  stings: number;
 }
 interface Rec {
   readonly haunt: Haunt;
@@ -159,6 +180,10 @@ export function runScript(script: Script): Gd28Stats {
     returnToEarlierChapter: false,
     reducedDuringMoment: false,
     stopMidMoment: false,
+    knockClassic: false,
+    knockFast: false,
+    stingTooScary: false,
+    tooScaryMoment: false,
   };
   const leadsAllowed = (mode: HauntMode): boolean => script.leads.some((s) => modesAllow(s, mode));
   /** Level the engine may have reached (lower) and may not exceed (upper). Timers fire one at a time, so the lower bound is strict. */
@@ -197,7 +222,7 @@ export function runScript(script: Script): Gd28Stats {
         modes: MODES[spec],
         minLevel: layer ? minLevel : undefined,
         start: (level, _audio, _visual, info) =>
-          void rec.instances.push({ startedAt: clock.now(), level, info, epoch: m.epoch, stoppedAt: null, deadline: null }),
+          void rec.instances.push({ startedAt: clock.now(), level, info, epoch: m.epoch, stoppedAt: null, deadline: null, knockStarts: [], stings: 0 }),
         setLevel: () => undefined,
         stop: () => {
           const open = rec.instances[rec.instances.length - 1];
@@ -211,6 +236,70 @@ export function runScript(script: Script): Gd28Stats {
   };
   script.leads.forEach((spec, i) => recFor(`lead${i}`, spec, false, 1));
   script.layers.forEach((spec, i) => recFor(`layer${i}`, spec.modes, true, spec.minLevel));
+
+  /** A recording audio context for the real knock: each buffer source logs its `start` time into `inst`. */
+  const recordingCtx = (inst: Instance): HauntAudioContext => {
+    const now = clock.now() / 1000;
+    const node = () => ({ connect: () => undefined, disconnect: () => undefined });
+    const param = () => ({ value: 0, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, cancelScheduledValues: () => undefined });
+    return {
+      input: {} as HauntAudioContext['input'],
+      sampleRate: 8000,
+      currentTime: now,
+      createBuffer: (_n, length) => ({ getChannelData: () => new Float32Array(length) }) as unknown as AudioBuffer,
+      createBufferSource: () => ({
+        ...node(), buffer: null, loop: false, playbackRate: param(), onended: null,
+        start: (when?: number) => void inst.knockStarts.push(Math.round(((when ?? now) - now) * 1000)),
+        stop: () => undefined,
+      }) as unknown as ReturnType<HauntAudioContext['createBufferSource']>,
+      createBiquadFilter: () => { throw new Error('the knock makes no filter'); },
+      createStereoPanner: () => { throw new Error('the knock makes no panner'); },
+      createSpatialPanner: () => null,
+    };
+  };
+  /** The real layer module, started and stopped by the engine, with its starts recorded like the fakes. */
+  const realRec = (mod: typeof realKnock | typeof realSting): Rec => {
+    const rec: Rec = {
+      spec: 's',
+      layer: true,
+      minLevel: 1,
+      instances: [],
+      haunt: {
+        id: mod.id,
+        name: mod.name,
+        role: mod.role,
+        modes: mod.modes,
+        minLevel: mod.minLevel,
+        start: (level, audio, visual, info) => {
+          const inst: Instance = { startedAt: clock.now(), level, info, epoch: m.epoch, stoppedAt: null, deadline: null, knockStarts: [], stings: 0 };
+          rec.instances.push(inst);
+          const wrapped: AudioOut = {
+            ...audio,
+            whenReady: (cb) => {
+              cb(recordingCtx(inst));
+              return () => undefined;
+            },
+            playSting: (spec) => {
+              inst.stings += 1;
+              return audio.playSting(spec);
+            },
+          };
+          mod.start(level, wrapped, visual, info);
+        },
+        setLevel: (level) => mod.setLevel(level),
+        stop: () => {
+          const open = rec.instances[rec.instances.length - 1];
+          ok(open !== undefined && open.stoppedAt === null, () => `${mod.id} stopped while not started`);
+          open.stoppedAt = clock.now();
+          mod.stop();
+        },
+      },
+    };
+    recs.push(rec);
+    return rec;
+  };
+  const knockRec = realRec(realKnock);
+  const stingRec = realRec(realSting);
 
   const fxLog: FxEvent[] = [];
   const momentCount = (): number => gate.calls.filter((c) => c.type === 'beginReturnMoment').length;
@@ -420,8 +509,26 @@ export function runScript(script: Script): Gd28Stats {
         startsInEpoch.set(key, n);
         ok(n === 1, () => `${at}: layer ${id} started ${n} times in one look-away (Req 1.3)`);
         if (r.minLevel === 3) stats.minLevel3LayerStarted = true;
+        // The real knock: one buffer source per look-away, started at the mode's knock time (Req 20.11).
+        if (r === knockRec) {
+          const want = KNOCK_MS[m.mode];
+          ok(want !== undefined && JSON.stringify(inst.knockStarts) === JSON.stringify([want]), () => `${at}: knock in ${m.mode} scheduled at ${JSON.stringify(inst.knockStarts)} ms, expected [${want}]`);
+          if (m.mode === 'classic') stats.knockClassic = true;
+          else stats.knockFast = true;
+        }
+        // The real Sting: asked to play exactly once when its layer starts (Req 20.6).
+        if (r === stingRec) {
+          ok(inst.stings === 1, () => `${at}: the Sting was asked to play ${inst.stings} times at its start in ${m.mode}`);
+          if (m.mode === 'tooScary') stats.stingTooScary = true;
+        }
       }
     });
+    // Nothing schedules a second knock or a second Sting later in the same look-away.
+    for (const r of [knockRec, stingRec]) {
+      for (const inst of r.instances) {
+        ok(inst.knockStarts.length <= 1 && inst.stings <= 1, () => `${at}: ${r.haunt.id} scheduled ${inst.knockStarts.length} knocks and ${inst.stings} Stings in one start`);
+      }
+    }
   }
 
   function checkRunning(pre: Snap, kind: Kind, ctx: Ctx, now: number, at: string, fadeAll: number[]): void {
@@ -466,6 +573,7 @@ export function runScript(script: Script): Gd28Stats {
       cur = { idx: momentCount(), begin: now, mode: m.mode, reduced: m.reduced, count: m.count, plan: null, endT: null, fx: new Map() };
       moments.push(cur);
       stats.momentStarted = true;
+      if (m.mode === 'tooScary') stats.tooScaryMoment = true;
     }
     processEffects(pre);
     if (begins === 1) checkPlan(moments[moments.length - 1]);

@@ -94,7 +94,7 @@ afterEach(() => {
 describe('Haunt_Mode (Req 2.x, 12.4)', () => {
   it('writes each mode through the haunt settings store and localStorage', () => {
     render(<SeanceHaunt />);
-    for (const [label, mode] of [['Gentle', 'gentle'], ['Nightmare', 'nightmare'], ['Classic', 'classic']] as const) {
+    for (const [label, mode] of [['Gentle', 'gentle'], ['Nightmare', 'nightmare'], ['Too Scary', 'tooScary'], ['Classic', 'classic']] as const) {
       fireEvent.click(screen.getByRole('radio', { name: new RegExp(label) }));
       expect(getHauntSettingsStore().get().mode).toBe(mode);
       expect(localStorage.getItem('rod_haunt_mode')).toBe(mode);
@@ -102,15 +102,35 @@ describe('Haunt_Mode (Req 2.x, 12.4)', () => {
     }
   });
 
-  it('has three options with descriptions of at most 120 characters, Classic first selected', () => {
+  it('has four options with descriptions of at most 120 characters, Classic first selected', () => {
     render(<SeanceHaunt />);
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
     expect((screen.getByRole('radio', { name: /Classic/ }) as HTMLInputElement).checked).toBe(true);
     for (const r of screen.getAllByRole('radio')) {
       const text = r.closest('label')?.querySelector('.seance__option-text')?.textContent ?? '';
       expect(text.length).toBeGreaterThan(0);
       expect(text.length).toBeLessThanOrEqual(120);
     }
+  });
+
+  it('shows the exact Too Scary warning on each pick, and the button dismisses it', () => {
+    const line = 'Loud, sudden sounds. Lower your volume if you use headphones.';
+    render(<SeanceHaunt />);
+    expect(screen.queryByText(line)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Too Scary/ }));
+    expect(screen.getByRole('status')).toHaveTextContent(line);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(line)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Classic/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Too Scary/ }));
+    expect(screen.getByRole('status')).toHaveTextContent(line);
+  });
+
+  it('shows no warning when Too Scary is only restored from storage', () => {
+    getHauntSettingsStore().set({ mode: 'tooScary' });
+    render(<SeanceHaunt />);
+    expect((screen.getByRole('radio', { name: /Too Scary/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('stays in sync with the top-bar control in both directions', () => {
@@ -120,15 +140,15 @@ describe('Haunt_Mode (Req 2.x, 12.4)', () => {
         <SeanceHaunt />
       </>,
     );
-    const gentleToggle = screen.getByRole('button', { name: /Gentle mode/ });
-    fireEvent.click(gentleToggle);
-    expect((screen.getByRole('radio', { name: /Gentle/ }) as HTMLInputElement).checked).toBe(true);
-    expect(gentleToggle.textContent).toBe('Gentle mode: on');
+    const bar = screen.getByRole('combobox', { name: 'Haunt' }) as HTMLSelectElement;
+    const seanceGroup = () => within(screen.getByRole('group', { name: 'Haunt mode' }));
+    fireEvent.change(bar, { target: { value: 'gentle' } });
+    expect((seanceGroup().getByRole('radio', { name: /^Gentle/ }) as HTMLInputElement).checked).toBe(true);
 
-    fireEvent.click(screen.getByRole('radio', { name: /Nightmare/ }));
-    expect(gentleToggle.textContent).toBe('Gentle mode: off');
-    fireEvent.click(screen.getByRole('radio', { name: /Gentle/ }));
-    expect(gentleToggle.textContent).toBe('Gentle mode: on');
+    fireEvent.click(seanceGroup().getByRole('radio', { name: /^Nightmare/ }));
+    expect(bar.value).toBe('nightmare');
+    fireEvent.click(seanceGroup().getByRole('radio', { name: /^Gentle/ }));
+    expect(bar.value).toBe('gentle');
   });
 });
 
@@ -167,12 +187,12 @@ describe('Camera choice (Req 2.x, 12.4)', () => {
 describe('Volume_Cap (Req 2.x, 12.4)', () => {
   const slider = () => screen.getByRole('slider', { name: 'Haunt volume cap' }) as HTMLInputElement;
 
-  it('is a 0 to 100 slider in steps of 5, starting at 40% with no saved value', () => {
+  it('is a 0 to 100 slider in steps of 5, starting at 80% with no saved value', () => {
     mountFrame();
     expect(slider().min).toBe('0');
     expect(slider().max).toBe('100');
     expect(slider().step).toBe('5');
-    expect(slider().value).toBe('40');
+    expect(slider().value).toBe('80');
     expect(screen.queryByText(/used from the next time a book opens/)).toBeNull();
   });
 
@@ -193,10 +213,10 @@ describe('Volume_Cap (Req 2.x, 12.4)', () => {
     expect(slider().value).toBe('75');
   });
 
-  it.each(['abc', '', '2', '-0.5', 'NaN', '1e0x', '0.5.5'])('falls back to 40% for the stored value %j', (raw) => {
+  it.each(['abc', '', '2', '-0.5', 'NaN', '1e0x', '0.5.5'])('falls back to 80% for the stored value %j', (raw) => {
     localStorage.setItem(VOLUME, raw);
     mountFrame();
-    expect(slider().value).toBe('40');
+    expect(slider().value).toBe('80');
   });
 });
 
@@ -289,11 +309,11 @@ describe('Delete my profile and Clear my data confirmations (Req 2.x, 12.4)', ()
   it('a successful clear removes the three shell keys, keeps others, and the tab shows defaults', async () => {
     mountFrame();
     // Volume slider moved and a choice made, then everything else is set directly.
-    fireEvent.change(screen.getByRole('slider', { name: 'Haunt volume cap' }), { target: { value: '80' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Haunt volume cap' }), { target: { value: '60' } });
     localStorage.setItem(GOAL, '45');
     localStorage.setItem(TAB, 'seance');
     localStorage.setItem(CHOICE_KEY, 'camera');
-    expect(localStorage.getItem(VOLUME)).toBe('0.8');
+    expect(localStorage.getItem(VOLUME)).toBe('0.6');
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear my data' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Clear my data' }).at(-1)!);
@@ -304,7 +324,7 @@ describe('Delete my profile and Clear my data confirmations (Req 2.x, 12.4)', ()
     // Not a shell key: the camera choice has its own meaning and is left alone.
     expect(localStorage.getItem(CHOICE_KEY)).toBe('camera');
     // The tab remounted showing defaults.
-    expect((screen.getByRole('slider', { name: 'Haunt volume cap' }) as HTMLInputElement).value).toBe('40');
+    expect((screen.getByRole('slider', { name: 'Haunt volume cap' }) as HTMLInputElement).value).toBe('80');
     expect(screen.queryByRole('heading', { name: 'Clear my data?' })).toBeNull();
   });
 });
@@ -315,7 +335,7 @@ describe('Clear my data through the real shell (Req 2.x, 12.4)', () => {
     show(store);
     await openSeance();
     localStorage.setItem(GOAL, '45');
-    fireEvent.change(screen.getByRole('slider', { name: 'Haunt volume cap' }), { target: { value: '80' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Haunt volume cap' }), { target: { value: '60' } });
     expect(localStorage.getItem(TAB)).toBe('seance');
     fireEvent.click(screen.getByRole('button', { name: 'Clear my data' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Clear my data' }).at(-1)!);
@@ -339,8 +359,8 @@ describe('Clear my data through the real shell (Req 2.x, 12.4)', () => {
     expect(screen.getByRole('tab', { name: 'The Séance' }).getAttribute('aria-selected')).toBe('true');
     // The shell does not write the key again just by reopening on the Séance.
     expect(localStorage.getItem(TAB)).toBeNull();
-    // After a defaults reset, the volume slider is back at 40%.
-    expect((screen.getByRole('slider', { name: 'Haunt volume cap' }) as HTMLInputElement).value).toBe('40');
+    // After a defaults reset, the volume slider is back at 80%.
+    expect((screen.getByRole('slider', { name: 'Haunt volume cap' }) as HTMLInputElement).value).toBe('80');
   });
 });
 

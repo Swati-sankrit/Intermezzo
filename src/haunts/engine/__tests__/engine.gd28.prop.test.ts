@@ -10,7 +10,7 @@ const COVERAGE_RUNS = 500;
 
 describe('Haunt engine: ghosts and returns stay inside their rules', () => {
   // Feature: ghost-dread, Property 28: The engine runs ghosts and returns inside their rules
-  // **Validates: Requirements 1.3, 1.14, 2.4, 2.13, 3.1, 3.5, 3.6, 3.7, 3.9, 3.11, 4.7, 5.3, 8.10, 9.8, 9.9, 9.13**
+  // **Validates: Requirements 1.3, 1.14, 2.4, 2.13, 3.1, 3.5, 3.6, 3.7, 3.9, 3.11, 4.7, 5.3, 8.10, 9.8, 9.9, 9.13, 20.10, 20.11, 20.12**
   it('Property 28: layers, returns, ghost steps and fades follow the reference model for any script', () => {
     // After every step the runner checks, against a model kept outside the engine: layers start only
     // while armed and away, in a mode they allow, never in Gentle, at or above their minLevel, and at
@@ -22,6 +22,9 @@ describe('Haunt engine: ghosts and returns stay inside their rules', () => {
     // reduced-motion toggles and arming leave it running; every effect begins and ends once, inside
     // the moment and its span; StartInfo.ghostStep equals the model's Ghost_Distance, which resets
     // on a chapter change the engine can see; after stop() nothing runs and no timer or subscription remains.
+    // Task 25.7: the scary modes are Classic, Nightmare and Too Scary; the real knock is scheduled once per
+    // look-away at 12000 ms (Classic) or 6000 ms (Nightmare, Too Scary) and the real Sting plays once per
+    // look-away in a scary mode; Gentle starts neither (no layer starts in Gentle).
     fc.assert(
       fc.property(scriptArb, (script) => {
         runScript(script);
@@ -31,7 +34,7 @@ describe('Haunt engine: ghosts and returns stay inside their rules', () => {
   });
 
   // Feature: ghost-dread, Property 28: The engine runs ghosts and returns inside their rules
-  // **Validates: Requirements 1.3, 1.14, 2.4, 2.13, 3.1, 3.5, 3.6, 3.7, 3.9, 3.11, 4.7, 5.3, 8.10, 9.8, 9.9, 9.13**
+  // **Validates: Requirements 1.3, 1.14, 2.4, 2.13, 3.1, 3.5, 3.6, 3.7, 3.9, 3.11, 4.7, 5.3, 8.10, 9.8, 9.9, 9.13, 20.10, 20.11, 20.12**
   it('Property 28: the generated scripts reach the shapes the clauses are about', () => {
     const seen: Record<keyof Gd28Stats, number> = {
       momentStarted: 0,
@@ -45,6 +48,10 @@ describe('Haunt engine: ghosts and returns stay inside their rules', () => {
       returnToEarlierChapter: 0,
       reducedDuringMoment: 0,
       stopMidMoment: 0,
+      knockClassic: 0,
+      knockFast: 0,
+      stingTooScary: 0,
+      tooScaryMoment: 0,
     };
     let runs = 0;
     fc.assert(
@@ -56,6 +63,7 @@ describe('Haunt engine: ghosts and returns stay inside their rules', () => {
       { numRuns: COVERAGE_RUNS },
     );
     const msg = JSON.stringify({ runs, ...seen });
+    if (process.env.GD28_TALLY) console.info("GD28 tally", msg);
     const atLeast = (key: keyof Gd28Stats, share: number) => seen[key] >= runs * share;
     expect(atLeast('momentStarted', 0.5), `Return_Moments started: ${msg}`).toBe(true);
     expect(atLeast('abortedByAway', 0.2), `aborted by away: ${msg}`).toBe(true);
@@ -68,5 +76,11 @@ describe('Haunt engine: ghosts and returns stay inside their rules', () => {
     expect(atLeast('returnToEarlierChapter', 0.2), `return to an earlier chapter: ${msg}`).toBe(true);
     expect(atLeast('reducedDuringMoment', 0.2), `reduced motion during a moment: ${msg}`).toBe(true);
     expect(atLeast('stopMidMoment', 0.1), `stop() mid-moment: ${msg}`).toBe(true);
+    // Task 25.7 floors: measured over 5 batches of 500: knockClassic 0.48 to 0.53, knockFast 0.63 to 0.69,
+    // stingTooScary 0.38 to 0.46, tooScaryMoment 0.52 to 0.57; each floor about 4 binomial SD below the measured mean.
+    expect(atLeast('knockClassic', 0.4), `real knock scheduled in Classic: ${msg}`).toBe(true);
+    expect(atLeast('knockFast', 0.55), `real knock scheduled in Nightmare or Too Scary: ${msg}`).toBe(true);
+    expect(atLeast('stingTooScary', 0.3), `real Sting played in Too Scary: ${msg}`).toBe(true);
+    expect(atLeast('tooScaryMoment', 0.45), `Return_Moment in Too Scary: ${msg}`).toBe(true);
   });
 });

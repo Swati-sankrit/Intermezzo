@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { countWords, suggestedSeconds, updateAveragePace } from '../reader/paceCalc';
-import { absoluteIndex, calculateProgress, countTotalParagraphs, lastStoryChapter } from '../reader/progress';
+import { suggestedSeconds, updateAveragePace } from '../reader/paceCalc';
+import { chunkIndexFor, chunkLastIndex, chunksOfChapter, chunkWords } from '../reader/chunkNav';
+import { lastStoryChapter } from '../reader/progress';
 import { splitIntoParagraphs } from '../reader/splitter';
 import { setPaceGuide } from '../library/profileOps';
 import type { Paragraph } from '../reader/types';
 import {
   READER_MESSAGES,
   needsProgressRepair,
+  progressFor,
   savePositionUpdate,
   type ReaderSession,
 } from './bookSession';
@@ -30,8 +32,12 @@ export function useReader(session?: ReaderSession) {
   });
   useSessionLoad(session, {
     onLoading: () => setS((prev) => ({ ...prev, book: null, loading: true, failure: null, notice: null })),
-    onOpened: (book, at) => {
+    onOpened: (book, saved) => {
       shownAt.current = Date.now();
+      // A position saved before chunks (any paragraph) opens the chunk that contains it.
+      const openChunks = chunksOfChapter(book, saved.chapterIndex);
+      const first = openChunks[chunkIndexFor(openChunks, saved.paragraphIndex)]?.firstParagraphIndex;
+      const at = { ...saved, paragraphIndex: first ?? saved.paragraphIndex };
       // A migrated book has a place but progress 0. Work the progress out now; the reader does not move.
       const sess = sessionRef.current;
       if (sess && needsProgressRepair(sess.model.positions[sess.bookId], at)) {
@@ -66,19 +72,24 @@ export function useReader(session?: ReaderSession) {
     [s.book, s.chapterIndex],
   );
 
+  const chunks = useMemo(() => chunksOfChapter(s.book, s.chapterIndex), [s.book, s.chapterIndex]);
+  const activeChunkIndex = chunkIndexFor(chunks, s.paragraphIndex);
+  const activeChunk = chunks[activeChunkIndex];
+
+  // One click opens one chunk. The position holds the chunk's first paragraph index.
   const advance = useCallback(() => {
     if (!s.book || s.chapterComplete) return;
-    const active = paragraphs[s.paragraphIndex];
     const elapsed = (Date.now() - shownAt.current) / 1000;
-    const averagePace = active
-      ? updateAveragePace(s.averagePace, countWords(active.text), elapsed)
+    const averagePace = activeChunk
+      ? updateAveragePace(s.averagePace, chunkWords(activeChunk), elapsed)
       : s.averagePace;
-    const hasNext = s.paragraphIndex + 1 < paragraphs.length;
+    const following = chunks[activeChunkIndex + 1];
+    const hasNext = !!following;
     shownAt.current = Date.now();
     const next: ReaderState = {
       ...s,
       averagePace,
-      paragraphIndex: hasNext ? s.paragraphIndex + 1 : s.paragraphIndex,
+      paragraphIndex: following ? following.firstParagraphIndex : activeChunk?.firstParagraphIndex ?? s.paragraphIndex,
       chapterComplete: !hasNext,
     };
     setS(next);
@@ -87,7 +98,7 @@ export function useReader(session?: ReaderSession) {
       const lastChapter = s.chapterIndex >= lastStoryChapter(s.book);
       savePositionUpdate(sess, s.book, next, next.chapterComplete, next.chapterComplete && lastChapter);
     }
-  }, [s, paragraphs]);
+  }, [s, chunks, activeChunk, activeChunkIndex]);
 
   const nextChapter = useCallback(() => {
     if (!s.book || s.chapterIndex >= lastStoryChapter(s.book)) return;
@@ -124,14 +135,12 @@ export function useReader(session?: ReaderSession) {
 
   const derived = useMemo(() => {
     if (!s.book) return { progress: 0, suggestedSecs: 1 };
-    const total = countTotalParagraphs(s.book, splitIntoParagraphs);
-    const abs = absoluteIndex(s.book, s, splitIntoParagraphs) + (s.chapterComplete ? 1 : 0);
-    const active = paragraphs[s.paragraphIndex];
+    // Progress counts story paragraphs; a finished chapter adds its last chunk's paragraphs (see progressFor).
     return {
-      progress: calculateProgress(abs, total),
-      suggestedSecs: suggestedSeconds(active ? countWords(active.text) : 0, s.averagePace),
+      progress: progressFor(s.book, s, s.chapterComplete),
+      suggestedSecs: suggestedSeconds(chunkWords(activeChunk), s.averagePace),
     };
-  }, [s, paragraphs]);
+  }, [s, activeChunk]);
 
   const lastChapter = !s.book || s.chapterIndex >= lastStoryChapter(s.book);
   const chapterComplete = s.chapterComplete || (!!s.book && paragraphs.length === 0);
@@ -140,6 +149,9 @@ export function useReader(session?: ReaderSession) {
     book: s.book,
     chapterIndex: s.chapterIndex,
     paragraphIndex: s.paragraphIndex,
+    /** Last paragraph of the active chunk. */
+    lastParagraphIndex: activeChunk ? chunkLastIndex(activeChunk) : s.paragraphIndex,
+    chunkParagraphs: activeChunk?.paragraphs ?? [],
     error: s.error,
     loading: s.loading,
     notice: s.notice,

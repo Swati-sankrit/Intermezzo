@@ -10,6 +10,11 @@ export interface VisualHosts {
   readonly left: HTMLElement;
   /** Region beside the Reading_Column, right. */
   readonly right: HTMLElement;
+  /**
+   * The reader page element (`.reader__page`), read when a shake starts. The Too Scary shake moves this
+   * element only, never `body`, so fixed overlays, dialogs and the stage stay still. Optional.
+   */
+  page?(): HTMLElement | null;
 }
 
 export interface VisualAdapterDeps {

@@ -30,6 +30,8 @@
 import { CAP_RAMP_MS, SOUND_OFF_RAMP_MS, type RampKind, type GainRamp } from './audioTypes';
 import { planFadeIn, planFadeOut } from './plan';
 import { jumpHeadroom } from './returnRules';
+import type { HauntMode } from '../ghost/mode';
+import { layerAttackMs } from '../ghost/modeProfile';
 
 export interface PortGainView {
   readonly id: string;
@@ -66,6 +68,8 @@ export interface GainPlanInput {
   /** Pending deadline from earlier passes (audio seconds), or null. */
   readonly deadlineSec: number | null;
   readonly ports: readonly PortGainView[];
+  /** The Haunt_Mode, for the rise length. Default Classic (300 ms, 1000 ms reduced). */
+  readonly mode?: HauntMode;
 }
 
 export interface GainPlan {
@@ -104,7 +108,10 @@ export function planGains(input: GainPlanInput): GainPlan {
   const moving = ports.filter((p) => p.inFlight !== null || p.target !== p.sent);
   const jumpRiser = moving.find((p) => p.jump === true && p.target > p.current);
   const hasRise = jumpRiser === undefined && moving.some((p) => p.target > p.current);
-  const riseMs = planFadeIn(undefined, reduced);
+  const mode = input.mode ?? 'classic';
+  const riseMs = planFadeIn(layerAttackMs(mode), reduced, mode);
+  // Classic keeps the plain ramp (its rise is the 300 ms floor); the other modes ask for their layer attack.
+  const riseRamp: GainRamp = mode === 'classic' ? { kind, reduced } : { kind, reduced, requestedMs: riseMs, mode };
   const actions: GainAction[] = [];
   for (const p of moving) {
     if (p === jumpRiser) {
@@ -112,7 +119,7 @@ export function planGains(input: GainPlanInput): GainPlan {
       continue;
     }
     if (p.target > p.current) {
-      if (jumpRiser === undefined) actions.push({ id: p.id, target: p.target, ramp: { kind, reduced } });
+      if (jumpRiser === undefined) actions.push({ id: p.id, target: p.target, ramp: riseRamp });
       else actions.push({ id: p.id, target: p.current, ramp: { kind, reduced, fallMs: 0 } }); // held (rule 5)
       continue;
     }

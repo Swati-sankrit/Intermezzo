@@ -13,8 +13,18 @@ import type { Book, Paragraph } from '../reader/types';
 export interface ReadingState {
   readonly book: Book | null;
   readonly chapterIndex: number;
-  /** Last revealed paragraph in the chapter. */
+  /** First paragraph of the active chunk. */
   readonly paragraphIndex: number;
+  /** Last paragraph of the active chunk. Defaults to `paragraphIndex` (a chunk of one paragraph). */
+  readonly lastParagraphIndex?: number;
+}
+
+const lastOf = (state: ReadingState): number => Math.max(state.paragraphIndex, state.lastParagraphIndex ?? 0);
+
+/** The active chunk's paragraphs joined by blank lines, or null when there are none. */
+export function activeChunkTextOf(paragraphs: readonly Paragraph[], first: number, last: number): string | null {
+  const texts = paragraphs.slice(first, last + 1).map((p) => p.text);
+  return texts.length > 0 ? texts.join('\n\n') : null;
 }
 
 /** Calls `onChange` after the reader state changes. Returns an unsubscribe function. */
@@ -65,8 +75,11 @@ export function createReadingContext(
   };
   return {
     chapterKey: () => chapterKeyOf(getState()),
-    activeParagraph: () => activeParagraphOf(paragraphs(), getState().paragraphIndex),
-    readSoFar: () => readSoFarOf(paragraphs(), getState().paragraphIndex),
+    activeParagraph: () => {
+      const st = getState();
+      return activeChunkTextOf(paragraphs(), st.paragraphIndex, lastOf(st));
+    },
+    readSoFar: () => readSoFarOf(paragraphs(), lastOf(getState())),
     spoilerSource: () => null, // task 10.8
     subscribeChapter(cb) {
       let last = chapterKeyOf(getState());
@@ -113,9 +126,9 @@ export function useReadingContext(state: ReadingState): ReadingContext {
     };
     return { update, context };
   });
-  const { book, chapterIndex, paragraphIndex } = state;
+  const { book, chapterIndex, paragraphIndex, lastParagraphIndex } = state;
   useLayoutEffect(() => {
-    store.update({ book, chapterIndex, paragraphIndex });
-  }, [store, book, chapterIndex, paragraphIndex]);
+    store.update({ book, chapterIndex, paragraphIndex, lastParagraphIndex });
+  }, [store, book, chapterIndex, paragraphIndex, lastParagraphIndex]);
   return store.context;
 }

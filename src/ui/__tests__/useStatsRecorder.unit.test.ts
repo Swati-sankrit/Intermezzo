@@ -31,7 +31,7 @@ function setup() {
     emit = cb;
     return () => {};
   };
-  const input: StatsInput = { session, chapterIndex: 0, paragraphIndex: 0, chapterComplete: false, paragraphText: 'one two  three\nfour' };
+  const input: StatsInput = { session, chapterIndex: 0, paragraphIndex: 0, chapterComplete: false, paragraphTexts: ['one two  three\nfour'] };
   return { getModel: () => model, subscribe, input, emit: (s: AttentionSignal) => emit(s) };
 }
 
@@ -81,16 +81,29 @@ describe('useStatsRecorder', () => {
     const { rerender, unmount } = renderHook((p: StatsInput) => useStatsRecorder(p, t.subscribe), { initialProps: t.input });
     expect(statsForBook(t.getModel(), 'book').wordsRead).toBe(4);
     rerender({ ...t.input });
-    rerender({ ...t.input, paragraphText: 'a much longer text that must not be counted again' });
+    rerender({ ...t.input, paragraphTexts: ['a much longer text that must not be counted again'] });
     expect(statsForBook(t.getModel(), 'book').wordsRead).toBe(4);
     expect(statsForBook(t.getModel(), 'book').paragraphsRead).toBe(1);
     // a different paragraph key adds its own count; going back to the first adds nothing
-    rerender({ ...t.input, paragraphIndex: 1, paragraphText: 'five six seven' });
+    rerender({ ...t.input, paragraphIndex: 1, paragraphTexts: ['five six seven'] });
     expect(statsForBook(t.getModel(), 'book').wordsRead).toBe(7);
     rerender({ ...t.input, paragraphIndex: 0 });
     expect(statsForBook(t.getModel(), 'book').wordsRead).toBe(7);
     expect(statsForBook(t.getModel(), 'book').paragraphsRead).toBe(2);
     expect(statsForDate(t.getModel(), '2025-01-31').wordsRead).toBe(7);
+    unmount();
+  });
+  it('counts every paragraph of an opened chunk once, with no double counting on re-render or overlap', () => {
+    const t = setup();
+    const chunk = { ...t.input, paragraphIndex: 2, paragraphTexts: ['a b c', 'd e', 'f g h i'] };
+    const { rerender, unmount } = renderHook((p: StatsInput) => useStatsRecorder(p, t.subscribe), { initialProps: chunk });
+    expect(statsForBook(t.getModel(), 'book').paragraphsRead).toBe(3);
+    expect(statsForBook(t.getModel(), 'book').wordsRead).toBe(9);
+    rerender({ ...chunk });
+    // paragraph 4 was already counted; only paragraph 5 is new
+    rerender({ ...chunk, paragraphIndex: 4, paragraphTexts: ['f g h i', 'j k'] });
+    expect(statsForBook(t.getModel(), 'book').paragraphsRead).toBe(4);
+    expect(statsForBook(t.getModel(), 'book').wordsRead).toBe(11);
     unmount();
   });
 });

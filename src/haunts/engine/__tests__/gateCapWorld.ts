@@ -8,7 +8,7 @@ import { createGate } from '../gate/gate';
 import { createReducedMotion } from '../gate/reducedMotion';
 import type { HauntSpatialPanner } from '../hauntAudio';
 import { KEYS } from '../settings';
-import type { AudioOut, Gate } from '../types';
+import type { AudioOut, Gate, HauntMode } from '../types';
 import { makeRef, type CapHistory } from './gateCapRef';
 import type { Action, Scenario } from './gateCapScript';
 import {
@@ -39,7 +39,7 @@ export interface PortRec {
 
 export const FLAG_NAMES = [
   'jumpRise', 'jumpPlaying', 'capLow', 'capHigh', 'reducedJump', 'soundToggleJump', 'spatial', 'several', 'endWhileRising',
-  'pannerMoved', 'capChangeJump',
+  'pannerMoved', 'capChangeJump', 'fastModeRise', 'classicRise',
 ] as const;
 export type FlagName = (typeof FLAG_NAMES)[number];
 
@@ -61,6 +61,8 @@ export class World {
   capModel: number;
   osReduced: boolean;
   appReduced = false;
+  /** The Haunt_Mode last given to the gate; rises planned now take their floor from it. */
+  mode: HauntMode;
   ret: { active: boolean; window: Window | null } = { active: false, window: null };
   readonly windows: Window[] = [];
   /** Fade-outs that must reach 0 within 800 ms of `t` (ctx seconds). */
@@ -76,6 +78,7 @@ export class World {
     this.factory = createFakeAudioContextFactory(this.clock);
     this.mm = createFakeMatchMedia(s.osReduced);
     this.osReduced = s.osReduced;
+    this.mode = s.mode;
     this.storage = createFakeStorage({ [KEYS.volumeCap]: s.capText });
     this.capModel = Number(s.capText);
     this.hist = { base: this.capModel, changes: [] };
@@ -91,6 +94,7 @@ export class World {
       reducedMotion: createReducedMotion(this.mm.matchMedia),
       scheduler: this.scheduler,
     });
+    this.gate.setHauntMode(s.mode);
   }
 
   get reduced(): boolean {
@@ -327,6 +331,10 @@ export class World {
       case 'appReduced':
         this.appReduced = a.on;
         this.gate.setReducedMotion(a.on);
+        break;
+      case 'mode':
+        this.mode = a.mode;
+        this.gate.setHauntMode(a.mode);
         break;
     }
     this.syncReturn();

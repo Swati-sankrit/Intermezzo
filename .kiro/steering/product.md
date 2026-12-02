@@ -61,6 +61,6 @@ and rewarding when they finish a chapter.
 ## Tone
 
 Gentle and Classic are playful gothic. Nightmare is genuinely frightening but
-never gory or cruel. A haunt is always a nudge back to the page, and the reader
+never gory or cruel. Too Scary is loud and relentless but never gory or cruel. A haunt is always a nudge back to the page, and the reader
 should want to come back tomorrow. A reading room at night: candle, paper,
 quiet. Penance is brief and safe, never cruel.

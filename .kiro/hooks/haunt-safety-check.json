@@ -1,0 +1,10 @@
+{
+  "version": "v1",
+  "hooks": [{
+    "name": "Haunt safety check",
+    "trigger": "PostFileSave",
+    "matcher": "src/haunts/.*\\.ts$",
+    "action": { "type": "agent", "prompt": "A file in src/haunts was just saved. Ignore test files. Check the saved file against .kiro/steering/haunt-safety.md: volume cap applied only through the Safety_Gate, sound fade-in at least 300 ms (jump attack at least 20 ms), no flashing over 3 per second, reduced motion respected, Gentle mode limits, haunts never cover the active paragraph, no camera frame stored or sent. Report PASS or FAIL per rule with file and line. Do not edit any file." },
+    "enabled": false
+  }]
+}

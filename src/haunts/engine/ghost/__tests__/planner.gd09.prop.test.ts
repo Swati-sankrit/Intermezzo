@@ -11,42 +11,41 @@ const SAMPLE_SIZE = 300;
 
 /**
  * Floors per 300 inputs: floor(mean - 4 SD) over 10 batches, measured after shaping the generator
- * (see the shaping in `gentleInputArb`). Measured min / mean / SD over 10 batches:
+ * (see the shaping in `gentleInputArb`). Measured min / mean / SD over 10 batches, before task 25.3:
  * away 220 / 235.0 / 8.06; history 96 / 106.6 / 8.80; scare 113 / 124.2 / 8.83;
  * reduced 138 / 152.3 / 8.81; dirty 149 / 164.2 / 8.90.
+ * Task 25.3 removed the history, so `history:full` (71) is replaced by `rolls:would-scare-in-tooScary` (71).
  */
 export const FLOORS: Record<string, number> = {
   'away:qualifying': 202,
-  'history:full': 71,
+  'rolls:would-scare-in-tooScary': 71,
   'rolls:would-scare-in-nightmare': 88,
   'reduced:on': 117,
   dirty: 128,
 };
 
 const ZERO_ROLLS: ReturnRolls = {
-  jump: 0, calm: 0, calmLen: 0, jumpLen: 0, glitchLen: 0, flickers: 0,
+  calm: 0, calmLen: 0, jumpLen: 0, glitchLen: 0, flickers: 0,
   evidence: 0, evidenceMsg: 0, evidenceRun: 0, spoiler: 0,
 };
 
-type Shape = 'as-is' | 'full-history' | 'max-away' | 'zero-rolls' | 'worst';
+type Shape = 'as-is' | 'max-away' | 'zero-rolls' | 'worst';
 
 /**
  * Any input with mode Gentle. Most inputs are the shared planner generator; the others force
- * the cases most likely to scare in Nightmare: a history full of `true`, the largest `awayMs`,
- * every roll at 0, or all three together.
+ * the cases most likely to scare in a scary mode: the largest `awayMs`,
+ * every roll at 0, or both together.
  */
 export const gentleInputArb: fc.Arbitrary<ReturnInput> = fc
   .tuple(
     plannerInputArb,
-    fc.constantFrom<Shape>('as-is', 'as-is', 'full-history', 'max-away', 'zero-rolls', 'worst'),
-    fc.integer({ min: 2, max: 8 }),
+    fc.constantFrom<Shape>('as-is', 'as-is', 'max-away', 'zero-rolls', 'worst'),
     fc.constantFrom(Number.MAX_VALUE, Infinity, Number.MAX_SAFE_INTEGER),
   )
-  .map(([base, shape, trues, maxAway]): ReturnInput => {
-    const history = shape === 'full-history' || shape === 'worst' ? Array<boolean>(trues).fill(true) : base.history;
+  .map(([base, shape, maxAway]): ReturnInput => {
     const awayMs = shape === 'max-away' || shape === 'worst' ? maxAway : base.awayMs;
     const rolls = shape === 'zero-rolls' || shape === 'worst' ? ZERO_ROLLS : base.rolls;
-    return { ...base, mode: 'gentle', history, awayMs, rolls };
+    return { ...base, mode: 'gentle', awayMs, rolls };
   });
 
 const isClean = (x: number): boolean => x >= 0 && x < 1;
@@ -56,8 +55,8 @@ export function gentleTags(input: ReturnInput): readonly string[] {
   const tags: string[] = [];
   const nightmare = planReturn({ ...input, mode: 'nightmare' });
   if (nightmare.qualifying) tags.push('away:qualifying');
-  if (input.history.length >= 2 && input.history.slice(-2).every((h) => h === true)) tags.push('history:full');
   if (nightmare.jumpscare !== null) tags.push('rolls:would-scare-in-nightmare');
+  if (planReturn({ ...input, mode: 'tooScary' }).jumpscare !== null) tags.push('rolls:would-scare-in-tooScary');
   if (input.reducedMotion) tags.push('reduced:on');
   const away = input.awayMs;
   if (!(Number.isFinite(away) && away >= 0) || !Object.values(input.rolls).every(isClean)) tags.push('dirty');
@@ -101,16 +100,16 @@ describe('planReturn Gentle (ghost-dread)', () => {
 
   // Feature: ghost-dread, Property 9: Gentle plans are empty
   // **Validates: Requirements 5.2, 11.5**
-  it('Property 9: the worst case for scares (long away, history of true, rolls 0) still gives the empty plan', () => {
+  it('Property 9: the worst case for scares (long away, rolls 0) still gives the empty plan', () => {
     for (const awayMs of [10_000, 60_000, Number.MAX_VALUE, Infinity]) {
       for (const reducedMotion of [false, true]) {
         const input: ReturnInput = {
-          mode: 'gentle', awayMs, history: [true, true, true, true], rolls: ZERO_ROLLS, reducedMotion,
+          mode: 'gentle', awayMs, rolls: ZERO_ROLLS, reducedMotion,
           paragraph: 'A quiet paragraph.', lookAwayCount: 4, spoiler: null, messages: ['Hello'],
         };
         expect(planReturn(input)).toEqual(EMPTY_PLAN);
         // The same input in Nightmare does scare, so the empty plan comes from the mode alone.
-        expect(planReturn({ ...input, mode: 'nightmare', history: [] }).jumpscare).not.toBeNull();
+        expect(planReturn({ ...input, mode: 'nightmare' }).jumpscare).not.toBeNull();
       }
     }
   });
@@ -120,12 +119,12 @@ describe('planReturn Gentle (ghost-dread)', () => {
   it('Property 9: an unknown or differently cased mode string at runtime gets the empty plan', () => {
     const base = fc.sample(gentleInputArb, 1)[0];
     for (const mode of ['Gentle', 'GENTLE', 'Classic', 'NIGHTMARE', ' gentle', 'gentle ', '', 'unknown']) {
-      const plan = planReturn({ ...base, mode: mode as unknown as HauntMode, awayMs: 60_000, rolls: ZERO_ROLLS, history: [] });
+      const plan = planReturn({ ...base, mode: mode as unknown as HauntMode, awayMs: 60_000, rolls: ZERO_ROLLS });
       expect(plan, mode).toEqual(EMPTY_PLAN);
     }
     fc.assert(
       fc.property(
-        fc.string().filter((s) => !['gentle', 'classic', 'nightmare'].includes(s)),
+        fc.string().filter((s) => !['gentle', 'classic', 'nightmare', 'tooScary'].includes(s)),
         gentleInputArb,
         (mode, input) => {
           expect(planReturn({ ...input, mode: mode as unknown as HauntMode })).toEqual(EMPTY_PLAN);
@@ -139,10 +138,10 @@ describe('planReturn Gentle (ghost-dread)', () => {
   // **Validates: Requirements 5.2, 11.5**
   it('Property 9: after resolveMode, only the exact string "gentle" gives the empty plan', () => {
     fc.assert(
-      fc.property(fc.oneof(fc.constantFrom('gentle', 'Gentle', 'GENTLE', 'classic', 'nightmare', ''), fc.string()), (raw) => {
+      fc.property(fc.oneof(fc.constantFrom('gentle', 'Gentle', 'GENTLE', 'classic', 'nightmare', 'tooScary', ''), fc.string()), (raw) => {
         const mode = resolveMode(raw, null);
         const input: ReturnInput = {
-          mode, awayMs: 60_000, history: [], rolls: ZERO_ROLLS, reducedMotion: false,
+          mode, awayMs: 60_000, rolls: ZERO_ROLLS, reducedMotion: false,
           paragraph: 'p', lookAwayCount: 0, spoiler: null, messages: [],
         };
         const plan = planReturn(input);
@@ -154,7 +153,7 @@ describe('planReturn Gentle (ghost-dread)', () => {
   }, TIMEOUT_MS);
 
   // Coverage of the input space: the generator must reach each shape often enough.
-  it('Property 9 coverage: Gentle inputs reach qualifying away, full history, scaring rolls, reduced motion and dirty values', () => {
+  it('Property 9 coverage: Gentle inputs reach qualifying away, scaring rolls, reduced motion and dirty values', () => {
     const counts = new Map<string, number>();
     for (const input of fc.sample(gentleInputArb, SAMPLE_SIZE)) {
       for (const tag of gentleTags(input)) counts.set(tag, (counts.get(tag) ?? 0) + 1);

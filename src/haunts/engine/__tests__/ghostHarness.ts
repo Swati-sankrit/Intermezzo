@@ -23,9 +23,9 @@ const rectArb = fc
   })
   .map(({ width, height }) => ({ left: 0, right: width, top: 0, bottom: height }));
 
-/** Start info the engine passes to every haunt. Modes are the two a Ghost can run in. */
+/** Start info the engine passes to every haunt. Modes are the three scary modes. */
 export const startInfoArb: fc.Arbitrary<StartInfo> = fc.record({
-  mode: fc.constantFrom<'classic' | 'nightmare'>('classic', 'nightmare'),
+  mode: fc.constantFrom<'classic' | 'nightmare' | 'tooScary'>('classic', 'nightmare', 'tooScary'),
   ghostStep: fc.constantFrom<0 | 1 | 2 | 3 | 4>(0, 1, 2, 3, 4),
   roll: rollArb,
   regions: fc.oneof(
@@ -36,24 +36,22 @@ export const startInfoArb: fc.Arbitrary<StartInfo> = fc.record({
 
 /** What the engine hands the Return controller when the reader comes back. */
 export interface RetArgs {
-  readonly mode: 'classic' | 'nightmare';
+  readonly mode: 'classic' | 'nightmare' | 'tooScary';
   readonly awayMs: number;
   readonly lookAwayCount: number;
-  /** First, second and every later random draw of the controller (jump, calm, the rest). */
-  readonly jump: number;
+  /** First and every later random draw of the controller (calm, the rest). */
   readonly calm: number;
   readonly rest: number;
 }
 
-/** Mostly qualifying returns (10 s or more) with a low jump roll, so the Jumpscare runs often. */
+/** Mostly returns of 5 s or more, which always plan a Jumpscare in every scary mode. */
 export const retArgsArb: fc.Arbitrary<RetArgs> = fc.record({
-  mode: fc.constantFrom<'classic' | 'nightmare'>('classic', 'nightmare'),
+  mode: fc.constantFrom<'classic' | 'nightmare' | 'tooScary'>('classic', 'nightmare', 'tooScary'),
   awayMs: fc.oneof(
-    { weight: 1, arbitrary: fc.constantFrom(0, 3000, 9999) },
-    { weight: 4, arbitrary: fc.constantFrom(10_000, 15_000, 30_000, 90_000) },
+    { weight: 1, arbitrary: fc.constantFrom(0, 3000, 4999) },
+    { weight: 4, arbitrary: fc.constantFrom(5000, 10_000, 15_000, 30_000, 90_000) },
   ),
   lookAwayCount: fc.integer({ min: 0, max: 8 }),
-  jump: fc.oneof({ weight: 3, arbitrary: fc.integer({ min: 0, max: 299_999 }).map((n) => n / 1_000_000) }, { weight: 1, arbitrary: rollArb }),
   calm: rollArb,
   rest: rollArb,
 });
@@ -97,7 +95,7 @@ export function createReturnDriver(o: ReturnDriverOptions): ReturnDriver {
     random: () => {
       const i = draw++;
       if (current === null) return 0.5;
-      return i === 0 ? current.jump : i === 1 ? current.calm : current.rest;
+      return i === 0 ? current.calm : current.rest;
     },
     warn: o.warn,
   });

@@ -11,10 +11,10 @@ export const MAX_RETURN_MS = 3000;
 export const MIN_RETURN_MS = 2000;
 /** Quiet time kept after the last planned part (design rule 6). */
 export const TAIL_MS = 300;
-/** Away time at which a return qualifies (Req 5.1, 11.6). */
-export const QUALIFYING_AWAY_MS = 10_000;
-/** Away time at which Demo_Mode forces the Jumpscare (Req 18). */
-export const DEMO_AWAY_MS = 8000;
+/** Away time at which a Classic, Nightmare or Too Scary return qualifies and plans the Jumpscare (Req 20.3, 20.4). */
+export const SCARE_AWAY_MS = 5000;
+/** Longest Too Scary shake (Req 20.14); the gate renders it (task 25.6). */
+export const SHAKE_MS = 250;
 
 /** A False_Calm is planned when its roll is below this (design rule 4). */
 export const FALSE_CALM_CHANCE = 0.75;
@@ -39,6 +39,7 @@ export const EMPTY_PLAN: ReturnPlan = Object.freeze({
   jumpscare: null,
   glitch: null,
   fade: null,
+  shake: null,
   evidence: null,
   spoiler: null,
 });
@@ -59,20 +60,30 @@ export interface JumpscarePart {
   readonly jumpscare: NonNullable<ReturnPlan['jumpscare']>;
 }
 
+/** Close-up length range per mode, full render (Req 20.13): Classic 700 to 1200, Nightmare 1200 to 1800, Too Scary 2200 to 3000. */
+const CLOSE_UP_MS: Readonly<Record<'classic' | 'nightmare' | 'tooScary', readonly [number, number]>> = {
+  classic: [700, 1200],
+  nightmare: [1200, 1800],
+  tooScary: [2200, 3000],
+};
+
 /**
- * False_Calm and Jumpscare timing from already-clamped rolls (design rule 4).
- * False_Calm: 300 + round(calmLen * 500) when calm < 0.75. The Jumpscare starts at
- * `falseCalmMs ?? 0`, lasts 700 + round(jumpLen * 500), or 1000 + round(jumpLen * 400)
- * as a fade under reduced motion.
+ * False_Calm and Jumpscare timing from already-clamped rolls (design rule 4, with the per-mode
+ * close-up). False_Calm: 300 + round(calmLen * 500) when calm < 0.75, and only when it plus the
+ * close-up fits in 3000 ms; Too Scary has none. The Jumpscare starts at `falseCalmMs ?? 0`.
+ * Under reduced motion it is a fade of 1000 + round(jumpLen * 400) in every mode.
  */
 export function planJumpscare(
+  mode: 'classic' | 'nightmare' | 'tooScary',
   calm: number,
   calmLen: number,
   jumpLen: number,
   reducedMotion: boolean,
 ): JumpscarePart {
-  const falseCalmMs = calm < FALSE_CALM_CHANCE ? 300 + Math.round(calmLen * 500) : null;
-  const durationMs = reducedMotion ? 1000 + Math.round(jumpLen * 400) : 700 + Math.round(jumpLen * 500);
+  const [lo, hi] = CLOSE_UP_MS[mode];
+  const durationMs = reducedMotion ? 1000 + Math.round(jumpLen * 400) : lo + Math.round(jumpLen * (hi - lo));
+  const wanted = calm < FALSE_CALM_CHANCE && mode !== 'tooScary' ? 300 + Math.round(calmLen * 500) : null;
+  const falseCalmMs = wanted !== null && wanted + durationMs <= MAX_RETURN_MS ? wanted : null;
   return {
     falseCalmMs,
     jumpscare: { startMs: falseCalmMs ?? 0, durationMs, render: reducedMotion ? 'fade' : 'full' },

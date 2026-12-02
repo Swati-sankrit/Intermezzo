@@ -1,27 +1,27 @@
 /**
  * Return controller (task 5.7): order of steps, null results, effect scheduling and the end of the
  * moment. Real gate, planner and controller; only time, the AudioContext and the effects are stand-ins.
- * Requirements 3.1, 3.3, 3.5, 3.6, 3.9, 5.3, 9.8. Abort and history are in returnMomentAbort.unit.test.ts.
+ * Requirements 3.1, 3.3, 3.5, 3.6, 3.9, 5.3, 9.8. Abort and the stateless plan are in returnMomentAbort.unit.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { CLASSIC, makeEnv, noRetire, plain } from './returnMomentEnv';
 
 describe('begin: order of steps (Requirements 3.3, 9.8)', () => {
-  it('plans, records history, retires ambient, then begins the gate state, then starts effects', () => {
+  it('plans, retires ambient, then begins the gate state, then starts effects', () => {
     const env = makeEnv();
     const c = env.controller([env.fx('a')]);
     let retiredWith = -1;
     const plan = plain(
       c.begin(CLASSIC, (ms) => {
         retiredWith = ms;
-        // The gate state has not begun yet, and the plan's outcome is already recorded.
-        env.log.push(`retire(openReturn=${env.gate.openReturn('probe') === null ? 'null' : 'port'}, history=${c.history().join()})`);
+        // The gate state has not begun yet.
+        env.log.push(`retire(openReturn=${env.gate.openReturn('probe') === null ? 'null' : 'port'})`);
       }),
     );
     expect(plan.jumpscare).not.toBeNull();
     expect(retiredWith).toBe(plan.ambientFadeMs);
     expect(retiredWith).toBeLessThanOrEqual(800);
-    expect(env.log).toEqual(['retire(openReturn=null, history=true)', 'a:begin@0']);
+    expect(env.log).toEqual(['retire(openReturn=null)', 'a:begin@0']);
     expect(env.gate.openReturn('after')).not.toBeNull();
   });
 });
@@ -35,7 +35,6 @@ describe('begin: null results', () => {
     expect(retired).toBe(0);
     expect(env.log).toEqual([]);
     expect(c.running()).toBe(false);
-    expect(c.history()).toEqual([]);
     expect(env.gate.openReturn('probe')).toBeNull();
     expect(env.scheduler.pendingCount).toBe(0);
   });
@@ -49,7 +48,6 @@ describe('begin: null results', () => {
     expect(c.begin(CLASSIC, () => void (retired += 1))).toBeNull();
     expect(retired).toBe(1);
     expect(env.log.filter((l) => l.endsWith('@0') && l.includes('begin'))).toHaveLength(1);
-    expect(c.history()).toEqual([true]);
   });
 
   it('allows a new begin once the first moment has ended', () => {

@@ -20,6 +20,22 @@ export interface ImageFit {
   readonly visible: ImageSize & { readonly x: number; readonly y: number };
   /** Size of the whole file. */
   readonly natural: ImageSize;
+  /**
+   * Return overlay only (the Too Scary close-up): the fitted box is multiplied by this, clamped to
+   * [1, MAX_OVERLAY_ZOOM], and the overlay clips what passes the viewport. Side layers ignore it.
+   */
+  readonly zoom?: number;
+}
+
+/**
+ * Largest overlay zoom. Red_Coverage at the contain fit is at most 3.30 percent (BUILD_LOG, haunted-shell
+ * 16.3); red pixels grow with the zoom squared, so 1.25 gives at most 5.2 percent, under the 15 percent limit.
+ */
+export const MAX_OVERLAY_ZOOM = 1.25;
+
+/** 1 for a missing or invalid zoom; otherwise clamped to [1, MAX_OVERLAY_ZOOM]. */
+export function overlayZoom(zoom: number | undefined): number {
+  return zoom !== undefined && Number.isFinite(zoom) ? Math.min(MAX_OVERLAY_ZOOM, Math.max(1, zoom)) : 1;
 }
 
 /** Alpha bounding boxes of the bundled files (measured from the PNGs, both 1376 by 768). */

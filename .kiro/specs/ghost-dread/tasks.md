@@ -370,8 +370,8 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     - _Requirements: 8.3, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8_
 
   - [ ] 11.2 Update `HauntControl`
-    - Replace the temporary toggle with a "Haunt mode" fieldset of three radios plus the sound toggle; keyboard only, visible focus ring, current choice exposed to screen readers; applies within 200 ms through the store
-    - _Requirements: 8.4, 8.5, 8.11_
+    - Replace the temporary toggle with a "Haunt mode" fieldset of three radios only (the sound toggle moves to The Séance, see 24.1, which fully covers this sub-task); keyboard only, visible focus ring, current choice exposed to screen readers; applies within 200 ms through the store
+    - _Requirements: 8.4, 8.5, 8.11, 8.13_
 
   - [ ] 11.3 Write component tests for the notice and the control
     - Files in `src/ui/__tests__/`: notice lists three modes with Classic preselected; every description is at most 120 characters; wording checks; tip shown and hidden by the flag; dismissal with a throwing `setItem` keeps the session and shows the banner; keyboard-only operation; control applies a change in the same tick and restores the saved mode on reload
@@ -576,6 +576,60 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     - File: `src/haunts/engine/ghost/__tests__/planner.demo.unit.test.ts`. With `demo: true` and a roll and history that normally give no Jumpscare: an 8000 ms look-away gives a Jumpscare plan in Classic and in Nightmare, at several seeded roll sets; 7999 ms follows the normal odds (same plan as without `demo`); Gentle and reduced motion give no Jumpscare; with `demo` false or missing the plan equals the plan for the same seeded input without the field. The existing planner property tests stay unchanged and must pass
     - _Requirements: 18.1, 18.2, 18.3_
 
+- [ ] 24. Reader sound fixes
+  - [x] 24.1 Three-way top bar control and Haunt sound in The Séance
+    - Edit `src/ui/HauntControl.tsx` to show only the "Haunt mode" three-way control (remove the "Haunt sound" and "Gentle mode" buttons); add a labelled "Haunt sound" on/off checkbox to `SeanceTab` next to `SeanceVolume` (same `rod_haunt_sound` key and default). Find why the top bar showed Gentle while The Séance showed Nightmare (check for a second store or a stale read of the mode) and log the cause in `docs/BUILD_LOG.md`. Keyboard only, visible focus ring, current choice announced to screen readers, applies within 200 ms
+    - Example test in `src/ui/__tests__/`: a change in the top bar shows in The Séance and the other way round; the old buttons are gone; the Séance sound checkbox writes `rod_haunt_sound`
+    - _Requirements: 8.4, 8.5, 8.11, 8.13, 8.14_
+
+  - [x] 24.2 Find and fix silence while away
+    - Check whether a click inside the reader unlocks audio (does the reader's click target stop the unlock event?), whether footsteps (level 2) and the knock (level 3) are scheduled in Classic and Nightmare, and whether the Sound_Setting or the Volume_Cap blocks them. Fix the cause so that a quiet, building layer is audible while away, under the cap, faded in over at least 300 ms, and silent before the first click (whispers stay Gentle only). Log the cause in `docs/BUILD_LOG.md`
+    - Example test in `src/haunts/engine/__tests__/`: after unlock, with Sound on and a cap above 0, at level 2 and level 3 in Classic and Nightmare an audible layer is scheduled with gain at or below the cap and a fade-in of at least 300 ms; before unlock, none
+    - _Requirements: 17.11, 9.1_
+
+  - [ ] 24.3 Nightmare 12 s rule in the planner
+    - In `planParts.ts` add `NIGHTMARE_AWAY_MS` (12000); in `returnPlanner.ts` plan the Jumpscare when the mode is Nightmare, reduced motion is off and the look-away is at least 12000 ms, ignoring history and the jump roll. Keep the demo rule
+    - Example test `src/haunts/engine/ghost/__tests__/planner.nightmare.unit.test.ts`: Nightmare 12000 ms gives a Jumpscare over several seeded rolls and with a recent Jumpscare in history; 11999 ms follows the normal odds; Classic 12000 ms follows the normal odds; reduced motion and Gentle give no forced Jumpscare. The existing planner property tests stay unchanged and must pass
+    - Update the reference model in `planner.gd08`, `gd11`, `gd12` and `gd13` to include the forced rule (Forced_Jumpscare, Req 18 and 19; no other change to those properties; no lowered floors; no reduced `numRuns`)
+    - Superseded: its remaining work is replaced by task 25 (Requirement 20, Scare_Threshold of 5000 ms in every scary mode)
+    - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6_
+
+- [x] 25. Deterministic scares and Too Scary
+  - [x] 25.1 Settings: four modes, default cap 0.8, Séance options, Too Scary warning
+    - `mode.ts`: add `tooScary` to `HauntMode` and `HAUNT_MODES`; `resolveMode` accepts the four names and gives Classic for any other string; `settings.ts` keeps every stored value valid. `gate/plan.ts`: `DEFAULT_VOLUME_CAP` 0.8; `volumeCap.ts` comment and fallback follow it; the Séance slider runs 0 to 100 percent. `SeanceHaunt.tsx` and `HAUNT_MODE_OPTIONS`: add Too Scary (description of at most 120 characters). Add `TooScaryWarning` (one line, `role="status"`, labelled Dismiss button, non-blocking) shown each time a pick changes the mode to `tooScary`, not on a restore from storage
+    - Example test in `src/ui/__tests__/` and `src/haunts/engine/__tests__/`: `tooScary` is stored and read back; `gentle`, `classic` and `nightmare` stay valid; an unknown value gives Classic; a missing cap gives 0.8 and the slider shows 80; picking Too Scary in the Séance shows the exact warning text, it can be dismissed with the button, and picking it again shows it again
+    - `SafetyNotice.tsx`: add Too Scary as a fourth mode choice (from `HAUNT_MODE_OPTIONS`) with the warning line shown right under it, no dismiss control there; the notice offers four modes and shows the line (Requirement 20.21)
+    - _Requirements: 8.1, 8.9, 20.1, 20.2, 20.5, 20.16_
+  - [x] 25.2 Top-bar dropdowns "Haunt" and "Camera"
+    - Rewrite `src/ui/HauntControl.tsx` as two labelled native `<select>` elements (Haunt: Gentle, Classic, Nightmare, Too Scary; Camera: On, Off), with a focus ring in `--accent`. "Haunt" uses `useHauntSettings` and shows the Too Scary warning. "Camera" reads `loadChoice()`, writes `saveChoice`, and starts or stops the camera only through the attention module (`setCameraOn` from `AttentionLayer`), opening the existing `ConsentDialog` when the explanation has not been seen; add a small subscribable camera-choice store so `SeanceCamera` and the dropdown agree within 200 ms
+    - Example test in `src/ui/__tests__/`: the top bar and the Séance show the same mode and the same camera choice after a change in either; both dropdowns have labels, work with the keyboard, and show the current value to screen readers; Camera On saves `camera` and Off saves `no-camera` through `saveChoice`; the radio control is gone
+    - _Requirements: 8.4, 8.5, 8.11, 8.13, 8.15, 8.16, 8.17, 20.16_
+  - [x] 25.3 Deterministic Jumpscare decision in the planner and its property tests
+    - `planParts.ts`: add `SCARE_AWAY_MS` (5000), remove `DEMO_AWAY_MS` and `NIGHTMARE_AWAY_MS`; `returnPlanner.ts`: plan the Jumpscare exactly when the mode is Classic, Nightmare or Too Scary and `awayMs >= 5000`; remove `history`, `rolls.jump` and `demo` from `ReturnInput`, delete `jumpscarePolicy.ts`, and stop recording history in `returnMoment.ts`; set the close-up ranges per mode (700 to 1200, 1200 to 1800, 2200 to 3000 ms), no False_Calm that would pass 3000 ms, and `shake` only for Too Scary with reduced motion off. Remove `planner.demo.unit.test.ts` and `planner.nightmare.unit.test.ts`, whose rules are superseded, and replace them with one example test for 4999 ms and 5000 ms in each mode
+    - Update `plannerReference.ts` and the statements of `planner.gd08`, `gd10`, `gd11`, `gd12` and `gd13` to the restated Properties 8, 10, 11, 12 and 13 of the design (none deleted, no reduced `numRuns`); replace the coverage floors as the design table says, each at least the value it replaces, none lowered
+    - _Requirements: 5.4, 11.9, 20.3, 20.4, 20.13, 20.14, 20.20_
+  - [x] 25.4 The away Sting
+    - Measure `public/sounds/jumpscare.m4a` (11.58 s; the Jump_Sound segment is 0.03 s to 2.53 s per `jumpPlayback.ts`) for a Sting segment of at most 1.5 s that starts after the jump segment, with an onset and a fade-out of at least 300 ms; record the measurement and offsets in `docs/BUILD_LOG.md`. Add `playSting` to `AudioOut` and the gate (fast-attack channel, widened gain rule 5, allowed while away), and a `sting.ts` layer (Classic, Nightmare, Too Scary; `minLevel` 1) that plays it once per look-away at the mode's gain: within 1000 ms of `away` in Classic and Nightmare, within 100 ms at the cap in Too Scary, attack at least 20 ms, only after the unlock with Sound on
+    - Example test in `src/haunts/engine/__tests__/`: in each of the three modes the Sting starts in time and never goes above the cap; in Gentle and before the unlock it plays nothing; the segment does not overlap the jump segment; a jump channel is still rejected outside a Return_Moment
+    - _Requirements: 20.6, 20.7, 20.8, 20.9, 20.19_
+  - [x] 25.5 Per-mode layers: footsteps, knock, Gentle candle only
+    - Add `modeProfile` (pure): footsteps gain per mode and level, layer attack, knock time. `footsteps.ts` uses it; `knock.ts` becomes a `minLevel` 1 layer that schedules its one buffer at 12000 ms (Classic) or 6000 ms (Nightmare, Too Scary) on the audio clock and is disconnected on `stop`; `whispers.ts` no longer plays, so Gentle keeps `candle.ts` only; `planFadeIn` takes the mode (Classic at least 300 ms; Nightmare and Too Scary at least 20 ms; reduced motion keeps its floors)
+    - Example tests in `src/haunts/engine/__tests__/`: footsteps gain is higher in Nightmare than Classic and highest in Too Scary at every level, all at or below the cap; the knock is scheduled at 12 s in Classic and 6 s in Nightmare and Too Scary and plays once; a return before that plays none; Gentle starts no sound layer
+    - _Requirements: 20.10, 20.11, 20.12, 20.17, 20.18_
+  - [x] 25.6 Jumpscare per mode, Too Scary at the cap with the shake
+    - `jumpscare.ts` and the gate: close-up length per mode from the plan; Too Scary uses `ghost-face.png` with a larger maximum scale than Nightmare and plays the Jump_Sound at the cap; add `planShake` to `returnRules.ts` and `ReturnVisualOut.shake` to the gate (decaying translate on the page root, at most 300 ms and 6 px, none under reduced motion); under reduced motion the close-up is a slow fade, sound still plays and nothing shakes
+    - Example tests: a Too Scary Jumpscare with reduced motion off shakes once and changes no opacity or brightness; Classic and Nightmare never shake; with reduced motion on, the Jumpscare is present with its sound and no shake; the Too Scary Jump_Sound peak equals the cap and never exceeds it
+    - Property test: `planShake` returns `null` under reduced motion and otherwise stays within 300 ms and 6 px (Property 37, `numRuns` at least 100)
+    - **Property 37: The shake plan stays inside its bounds**
+    - **Validates: Requirements 20.15**
+    - _Requirements: 20.4, 20.14, 20.15, 20.19_
+  - [x] 25.7 Update gate and haunt tests that encode the relaxed rules
+    - Update to the new rules, without deleting any test: the 300 ms fade-in statements (Property 23 and the gate tests: Classic ambient 300 ms, Nightmare and Too Scary 20 ms), the Gentle level 1 sound tests (Gentle plays no sound), the default cap 0.4 in `plan.p13.prop.test.ts` (now 0.8), and Property 28 (scary modes, knock time, Sting once). Keep the cap, the flash-rate and the first-click invariants exactly as they are, with the same `numRuns`
+    - _Requirements: 9.4, 9.6, 20.5, 20.12, 20.17, 20.19_
+  - [x] 25.8 Checkpoint - Deterministic scares and Too Scary complete
+    - Run `npx tsc --noEmit` and the full suite once (`npx vitest --run`). Ensure all tests pass, ask the user if questions arise. Report properties added or restated, cases run and any counterexample in `docs/BUILD_LOG.md`
+    - _Requirements: 20.1, 20.2, 20.3, 20.19_
+
 ## Notes
 
 - Only the taunts sub-tasks (14.1 to 14.6) and the sub-tasks postfixed with `*` in tasks 17 to 21 are optional. Property tests, unit tests and static scans for everything else are required, as the workspace testing rule demands.
@@ -588,6 +642,9 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
 - Old tasks 20 and 21 (other recordings, `drone.ts`, and the mix/headroom property tests, Properties 33 and 34) were dropped at the user's request and replaced by the simplified tasks 20 and 21 above.
 
 - Task 23 (demo jumpscare, requirement 18) adds an optional `demo` input to the planner; the existing planner property tests do not set it and stay unchanged.
+- Task 24 (reader sound fixes, requirements 8.13, 8.14, 17.11 and 19) amends task 11.2; the Nightmare rule adds one planner input rule beside the demo rule, and the existing planner property tests stay unchanged.
+- Task 25 (Requirement 20) supersedes the remaining work of task 24.3 and the demo and Nightmare planner rules. It restates Properties 1, 2, 8, 10, 11, 12, 13, 16, 23 and 28 in place (none deleted), adds Property 37, and replaces coverage floors for removed features by floors for the new ones, none lowered.
+
 ## Task Dependency Graph
 
 ```json
@@ -626,7 +683,18 @@ Testing rules that apply to every task (workspace testing rule): no fake tests, 
     { "id": 30, "tasks": ["14.6"] },
     { "id": 31, "tasks": ["15.1"] },
     { "id": 32, "tasks": ["23.1"] },
-    { "id": 33, "tasks": ["23.2"] }
+    { "id": 33, "tasks": ["23.2"] },
+    { "id": 34, "tasks": ["24.1"] },
+    { "id": 35, "tasks": ["24.2"] },
+    { "id": 36, "tasks": ["24.3"] },
+    { "id": 37, "tasks": ["25.1"] },
+    { "id": 38, "tasks": ["25.2"] },
+    { "id": 39, "tasks": ["25.3"] },
+    { "id": 40, "tasks": ["25.4"] },
+    { "id": 41, "tasks": ["25.5"] },
+    { "id": 42, "tasks": ["25.6"] },
+    { "id": 43, "tasks": ["25.7"] },
+    { "id": 44, "tasks": ["25.8"] }
   ]
 }
 ```

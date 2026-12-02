@@ -13,7 +13,9 @@ import { LIBRARY_MESSAGES } from '../libraryMessages';
 import { LibraryShell } from '../LibraryShell';
 
 const SLUG = 'bram-stoker/dracula';
-const PARAS = ['Alpha one.', 'Bravo two.', 'Charlie three.', 'Delta four.', 'Echo five.'];
+// 40+ words each, so every paragraph is its own Reading_Chunk and one click opens one paragraph.
+const FILLER = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ');
+const PARAS = ['Alpha one.', 'Bravo two.', 'Charlie three.', 'Delta four.', 'Echo five.'].map((p) => `${p} ${FILLER}.`);
 
 async function makeEpub(): Promise<ArrayBuffer> {
   const zip = new JSZip();

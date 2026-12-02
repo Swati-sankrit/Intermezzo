@@ -8,38 +8,50 @@ These rules apply to every haunt, sound, and animation, in every haunt mode.
 
 ## Haunt modes
 
-- There are three haunt modes: Gentle, Classic (the default) and Nightmare.
-  The reader chooses one on the safety notice and can change it at any time
-  in the top bar.
-- Gentle: level 1 only. No ghost figures, no glitch effects, no jumpscares.
-- Classic and Nightmare: ghost figures, glitch effects and jumpscares are
-  allowed, as described in the ghost-dread spec. Every rule below still
-  applies in these modes.
+- There are four haunt modes: Gentle, Classic (the default), Nightmare and
+  Too Scary (stored as `tooScary`). The reader chooses one on the safety
+  notice (Gentle, Classic, Nightmare) and can change it at any time in the
+  top bar or in The Séance, where Too Scary is also offered.
+- Gentle: the candle dims only. No sound, no ghost, no glitch, no jumpscare.
+- Classic: a sting when the reader looks away, building footsteps, a knock at
+  12 s, and a jumpscare on every return after a look-away of at least 5 s.
+- Nightmare: the same, louder, with the knock at 6 s and a longer close-up.
+- Too Scary: the sting and the jumpscare at the reader's volume cap, the
+  loudest building layer, the knock at 6 s, the longest close-up and a short
+  screen shake. It is loud and relentless, never gory or cruel.
+- Every rule below still applies in every mode.
 
 ## Sound
 
-- A user volume cap exists in settings and is enforced in one place in the
-  audio code. Default cap is moderate; haunts cannot override it. This holds
-  for every sound, including jump sounds.
-- Every sound fades in over at least 300 ms, except a jump sound.
+- The reader's volume cap is set in settings and enforced in one place in the
+  audio code. Haunts cannot override it. This holds for every sound,
+  including the sting and jump sounds. "Full volume" means the cap.
+- Classic ambient layers fade in over at least 300 ms. In Nightmare and Too
+  Scary, the sting, layers and pulses may use an attack as short as 20 ms.
+- The away sting plays at the start of a look-away in Classic, Nightmare and
+  Too Scary, with an attack of at least 20 ms and never above the cap.
 - A jump sound may start fast, with an attack of at least 20 ms, and never
-  goes above the volume cap. Jump sounds play only during the return moment.
-- Pulses inside a running sound layer (a footstep, a breath, a knock) may
-  use an attack as short as 20 ms, since the layer itself already faded in.
-  A pulse never exceeds the layer's current gain target, and that target
-  stays at or below the volume cap.
+  goes above the cap. Jump sounds play only during the return moment.
+- Pulses inside a running sound layer (a footstep, a breath, a knock) never
+  exceed the layer's current gain target, and that target stays at or below
+  the cap.
 - Ambience is instrumental only. No lyrics or speech while reading, except a
   word meaning read aloud because the reader asked for it.
-- Speech (word meanings, visitor replies) obeys the same volume cap and can
-  be stopped at any time.
+- Speech (word meanings, visitor replies) obeys the same cap and can be
+  stopped at any time.
 - Sound is off until the user's first click (browser autoplay rules).
+- When the reader picks Too Scary, show a non-blocking, dismissible one-line
+  warning each time: "Loud, sudden sounds. Lower your volume if you use
+  headphones."
 
 ## Visuals
 
 - No flashing faster than 3 times per second.
 - No full-screen flashes of saturated red.
-- Respect `prefers-reduced-motion`: replace movement and flicker with slow
-  fades.
+- Respect `prefers-reduced-motion`: sounds still play, movement and flicker
+  become slow fades, and there is no shake.
+- The Too Scary shake lasts at most 300 ms, has a small amplitude, is not a
+  flash, and never happens under reduced motion.
 - A photosensitivity notice appears before the first session.
 - Outside the return moment, effects stay around the text, never on top of
   it, and the reading text keeps WCAG AA contrast at every haunt level.

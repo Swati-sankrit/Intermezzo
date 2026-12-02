@@ -21,8 +21,11 @@ export interface StatsInput {
   chapterIndex: number;
   paragraphIndex: number;
   chapterComplete: boolean;
-  /** Text of the active paragraph. Only its word count is recorded; the text is never stored. */
-  paragraphText: string;
+  /**
+   * Texts of the active chunk's paragraphs, in order; the first is paragraph `paragraphIndex`.
+   * Only word counts are recorded; the text is never stored.
+   */
+  paragraphTexts: string[];
 }
 
 type Subscribe = (cb: (s: AttentionSignal) => void) => () => void;
@@ -83,13 +86,19 @@ export function useStatsRecorder(input: StatsInput | undefined, subscribeSignal:
 
   const chapterIndex = input?.chapterIndex;
   const paragraphIndex = input?.paragraphIndex;
-  // A paragraph counts the first time it opens in this page load.
+  // Each paragraph of an opened chunk counts the first time it opens in this page load.
   useEffect(() => {
-    if (!bookId || !loaded || !inputRef.current) return;
-    const key = `${bookId}:${chapterIndex}:${paragraphIndex}`;
-    if (page.opened.has(key)) return;
-    page.opened.add(key);
-    record(inputRef.current, { kind: 'paragraphs', count: 1, words: countWords(inputRef.current.paragraphText) });
+    if (!bookId || !loaded || !inputRef.current || paragraphIndex === undefined) return;
+    let count = 0;
+    let words = 0;
+    inputRef.current.paragraphTexts.forEach((text, i) => {
+      const key = `${bookId}:${chapterIndex}:${paragraphIndex + i}`;
+      if (page.opened.has(key)) return;
+      page.opened.add(key);
+      count += 1;
+      words += countWords(text);
+    });
+    if (count > 0) record(inputRef.current, { kind: 'paragraphs', count, words });
   }, [bookId, loaded, chapterIndex, paragraphIndex]);
 
   const complete = input?.chapterComplete ?? false;

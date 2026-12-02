@@ -20,11 +20,14 @@ export function buildGhostPicture(
   fit: ImageFit,
   region: { width: number; height: number },
   anchor: PictureAnchor,
+  /** Return overlays only (already clamped by `overlayZoom`); side layers pass nothing, so they stay inside the region. */
+  zoom = 1,
 ): HTMLElement | null {
   const url = assetUrl('ghost', name);
   if (url === null) return null;
-  const box = imageBox(fit.step, fit.visible, region);
-  if (box === null) return null;
+  const fitted = imageBox(fit.step, fit.visible, region);
+  if (fitted === null) return null;
+  const box = { width: fitted.width * zoom, height: fitted.height * zoom };
   const scale = box.width / fit.visible.w;
   const naturalW = fit.natural.w * scale;
   const naturalH = fit.natural.h * scale;

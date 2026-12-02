@@ -34,6 +34,8 @@ export class World {
   readonly clock: FakeClock;
   readonly scheduler: FakeScheduler;
   readonly root = document.createElement('div');
+  /** The reader page the Too Scary shake moves; the real app passes `.reader__page`. */
+  readonly page = document.createElement('main');
   readonly warnings: string[] = [];
   readonly gate: Gate;
   private readonly unlockTarget = new EventTarget();
@@ -53,7 +55,7 @@ export class World {
     sized(this.root, 1000, 700);
     sized(left, 300, 600);
     sized(right, 300, 600);
-    document.body.append(this.root);
+    document.body.append(this.root, this.page);
     const create = (): AudioContext => {
       const made = factory.create();
       if (o.stereoThrows === true) {
@@ -66,7 +68,7 @@ export class World {
     };
     this.gate = createGate({
       audio: { createAudioContext: create, eventTarget: this.unlockTarget },
-      hosts: { root: this.root, left, right },
+      hosts: { root: this.root, left, right, page: () => this.page },
       storage: createFakeStorage({ [KEYS.volumeCap]: o.cap ?? '0.5' }),
       storageEvents: null,
       reducedMotion: createReducedMotion(createFakeMatchMedia(o.reduced ?? false).matchMedia),
@@ -152,6 +154,7 @@ export class World {
   dispose(): void {
     this.gate.dispose();
     this.root.remove();
+    this.page.remove();
   }
 }
 
@@ -212,7 +215,7 @@ export class EffectRun extends Run {
 export function plan(over: Partial<ReturnPlan> = {}): ReturnPlan {
   return {
     durationMs: 3000, qualifying: true, ambientFadeMs: 300, ghostStep: 2, ghostLingerMs: 1500,
-    falseCalmMs: null, jumpscare: null, glitch: null, fade: null, evidence: null, spoiler: null,
+    falseCalmMs: null, jumpscare: null, glitch: null, shake: null, fade: null, evidence: null, spoiler: null,
     ...over,
   };
 }

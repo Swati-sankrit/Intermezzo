@@ -309,22 +309,22 @@ Pure logic goes in `src/library/` and `src/reader/` with no DOM access. Only `sr
     - Extend the Property 5 generator with endnotes as back matter. Update the catalogue example test so Frankenstein, The Vampire, Short Fiction, Jane Eyre, Treasure Island, and The Time Machine end before their Endnotes and Dracula still ends at "Note". Update the story-range table in `docs/BUILD_LOG.md`.
     - _Requirements: 9.13, 9.14, 9.15, 9.16_
 
-- [ ] 14. Reading chunks
-  - [ ] 14.1 Create `src/library/chunkMerger.ts` (pure)
-    - `mergeIntoChunks(chapters)` using the existing paragraph types and word counter. Chunks reach at least 40 words, never split a paragraph, never span chapters. A paragraph of 40 words or more is its own chunk. A short tail joins the chapter's last chunk. A whole chapter under 40 words is one chunk.
-    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.9_
+- [x] 14. Reading chunks
+  - [x] 14.1 Create `src/library/chunkMerger.ts` (pure)
+    - `mergeIntoChunks(chapters)` using the existing paragraph types and word counter. Chunks reach at least 40 words, never split a paragraph, never span chapters. A paragraph of 40 words or more is its own chunk. Headings never end a chunk: a heading always joins the following content (so "I", "Mr. Sherlock Holmes", and the first paragraph become one chunk). A short tail joins the chapter's last chunk. A chapter's last chunk may be under 40 words only if nothing is left to join (a whole chapter under 40 words is one chunk).
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.9, 10.11, 10.12_
 
-  - [ ]* 14.2 Write property test for the Chunk_Merger
+  - [x] 14.2 Write property test for the Chunk_Merger
     - **Property 6: Reading-chunk merging preserves text and respects chapter and size rules**
-    - Check that joining chunks returns the original paragraphs in order, no chunk spans two chapters, no paragraph is split, and every chunk has at least 40 words except a whole short chapter.
+    - Check that joining chunks returns the original paragraphs in order, no chunk spans two chapters, no paragraph is split, and every chunk has at least 40 words except a chapter's last chunk, and no chunk ends with a heading unless the heading ends the chapter.
     - **Validates: Requirements 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 23.3**
     - Report properties added, cases run, and any counterexample.
 
-  - [ ] 14.3 Use Reading_Chunks in the reader
+  - [x] 14.3 Use Reading_Chunks in the reader
     - One click opens one chunk. Merged paragraphs show with paragraph breaks between them. Positions store the first paragraph index of the active chunk, and a position saved before this spec opens the chunk that contains that paragraph. Stats count the chunk's paragraphs.
     - _Requirements: 10.7, 10.8, 10.10, 5.1, 5.2, 20.1_
 
-  - [ ]* 14.4 Write example tests for chunk wiring
+  - [x] 14.4 Write example tests for chunk wiring
     - A legacy single-paragraph Position opens the containing chunk. Merged paragraphs render as separate paragraphs. A chunk opening saves the first paragraph index.
     - _Requirements: 10.8, 10.10, 23.5_
 
@@ -451,6 +451,32 @@ Pure logic goes in `src/library/` and `src/reader/` with no DOM access. Only `sr
 - [ ] 19. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 20. Reader fixes from browser test
+  - [x] 20.1 Remove the chapter title outside the reading column
+    - In `src/ui/ReaderView.tsx`, delete the `<h1 className="reader__chapter">` and its unused CSS. The book's own heading inside the text stays.
+    - _Requirements: 24.1_
+
+  - [x] 20.2 Reveal by scroll and keys with a pure throttle
+    - Create `src/reader/gestureGate.ts` (pure, `gestureGate(state, event, now)`) and `src/ui/useRevealInput.ts` wiring `wheel` and `keydown` (ArrowDown, Space, PageDown) to it. Wheel events group into one gesture until a quiet gap of about 250 ms; at most one reveal per about 600 ms. Keys do nothing while a form control has focus. No focus change. Scrolling up never changes the saved Position. Reduced motion keeps simple fades.
+    - Write example tests: wheel reveals once for a burst of deltas, a second gesture after a quiet gap reveals again, the 600 ms limit, each of the three keys, keys ignored in a text field and on a focused control, scroll up reveals nothing and saves nothing.
+    - _Requirements: 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.9, 24.12, 24.13_
+
+  - [x] 20.3 Place the chapter-complete block directly after the last paragraph
+    - In `ReaderView.tsx`, keep "Chapter complete" and "Next chapter" in the page flow after the last chunk (not pinned to the screen bottom) and scroll it into view when the chapter ends.
+    - Write an example test: when the chapter completes, the block follows the last chunk in the DOM and `scrollIntoView` is called.
+    - _Requirements: 24.10, 24.11_
+
+- [x] 21. Fixed layout and wheel-as-click
+  - [x] 21.1 Restore the fixed layout
+    - Undo `paragraph-list--complete` and `src/ui/useChapterEndScroll.ts` (no scroll-into-view). Keep the focus move to "Next chapter" (with `preventScroll`) only when focus was on the reading surface. Reader has no page scroll and no scrollbar; the active chunk sits where it did before the scroll change. "Chapter complete" and "Next chapter" appear on screen right after the last chunk. Keep chunk merging (task 14) and the removed outside title (20.1).
+    - Write an example test: the reader styles set overflow hidden with no scrollbar, and the block follows the last chunk in the DOM. Update the 20.3 test that expects `scrollIntoView` to the new rule.
+    - _Requirements: 24.14, 24.18, 24.19_
+
+  - [x] 21.2 Wheel down reveals, wheel up does nothing
+    - In `src/ui/useRevealInput.ts`, attach a non-passive wheel listener on the reader element that always calls `preventDefault()`. Downward deltas go through `gestureGate` (keep the 250 ms gap and 600 ms limit); upward deltas do nothing. Remove the `eligible` flag from `gestureGate` and the `chunkEndInView` check. Click, ArrowDown, Space, and PageDown keep working; keys are still ignored while a form control has focus.
+    - Update the existing `gestureGate` and reveal-input tests to the new rules instead of deleting them: wheel reveals regardless of position, wheel is prevented in both directions, scroll up reveals nothing.
+    - _Requirements: 24.15, 24.16, 24.17, 24.5, 24.6, 24.3, 24.4_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster MVP.
@@ -460,223 +486,52 @@ Pure logic goes in `src/library/` and `src/reader/` with no DOM access. Only `sr
 - Never weaken, delete, or mock the function under test to make a test pass.
 - Before using any library API (epub.js, sharp, jszip, fast-check), fetch its current documentation. Do not rely on remembered APIs.
 - Task 3.3 needs network access to Standard Ebooks. If it is blocked, ask the user.
+- Order for the reader fixes: 20.1, then Task 14, then 20.2, then 20.3. Task 20 sits after Task 19 in the list but is run in this order.
+- Task 21 supersedes the scroll-into-view parts of 20.2 and 20.3. The reader top-bar dropdowns (Haunt and Camera) are specified in ghost-dread.
 
 ## Task Dependency Graph
 
 ```json
 {
   "waves": [
-    {
-      "id": 0,
-      "tasks": [
-        "1.1",
-        "3.1",
-        "4.1",
-        "9.1",
-        "18.1",
-        "18.3",
-        "18.4"
-      ]
-    },
-    {
-      "id": 1,
-      "tasks": [
-        "1.2",
-        "1.3",
-        "1.4",
-        "2.1",
-        "3.2",
-        "4.2",
-        "9.2",
-        "18.2",
-        "18.5"
-      ]
-    },
-    {
-      "id": 2,
-      "tasks": [
-        "1.5",
-        "1.6",
-        "1.7",
-        "2.2",
-        "2.3",
-        "3.3",
-        "4.3",
-        "9.3",
-        "18.6"
-      ]
-    },
-    {
-      "id": 3,
-      "tasks": [
-        "2.4",
-        "3.4",
-        "4.4",
-        "5.1",
-        "18.7"
-      ]
-    },
-    {
-      "id": 4,
-      "tasks": [
-        "3.5",
-        "4.5",
-        "5.2",
-        "5.3",
-        "18.8"
-      ]
-    },
-    {
-      "id": 5,
-      "tasks": [
-        "5.4"
-      ]
-    },
-    {
-      "id": 6,
-      "tasks": [
-        "5.5",
-        "7.1"
-      ]
-    },
-    {
-      "id": 7,
-      "tasks": [
-        "7.2",
-        "8.1"
-      ]
-    },
-    {
-      "id": 8,
-      "tasks": [
-        "7.3",
-        "8.2",
-        "9.4"
-      ]
-    },
-    {
-      "id": 9,
-      "tasks": [
-        "8.3",
-        "9.5"
-      ]
-    },
-    {
-      "id": 10,
-      "tasks": [
-        "8.4",
-        "9.6"
-      ]
-    },
-    {
-      "id": 11,
-      "tasks": [
-        "8.5",
-        "11.1"
-      ]
-    },
-    {
-      "id": 12,
-      "tasks": [
-        "11.2",
-        "11.3",
-        "11.4"
-      ]
-    },
-    {
-      "id": 13,
-      "tasks": [
-        "11.5"
-      ]
-    },
-    {
-      "id": 14,
-      "tasks": [
-        "11.6"
-      ]
-    },
-    {
-      "id": 15,
-      "tasks": [
-        "13.1",
-        "14.1"
-      ]
-    },
-    {
-      "id": 16,
-      "tasks": [
-        "13.2",
-        "13.3",
-        "14.2"
-      ]
-    },
-    {
-      "id": 17,
-      "tasks": [
-        "13.4",
-        "14.3"
-      ]
-    },
-    {
-      "id": 18,
-      "tasks": [
-        "14.4"
-      ]
-    },
-    {
-      "id": 19,
-      "tasks": [
-        "16.1"
-      ]
-    },
-    {
-      "id": 20,
-      "tasks": [
-        "16.2"
-      ]
-    },
-    {
-      "id": 21,
-      "tasks": [
-        "16.3"
-      ]
-    },
-    {
-      "id": 22,
-      "tasks": [
-        "16.4",
-        "16.5"
-      ]
-    },
-    {
-      "id": 23,
-      "tasks": [
-        "18.9"
-      ]
-    },
-    {
-      "id": 24,
-      "tasks": [
-        "18.10"
-      ]
-    },
-    {
-      "id": 25,
-      "tasks": [
-        "18.11"
-      ]
-    },
-    {
-      "id": 26,
-      "tasks": [
-        "18.12"
-      ]
-    },
-    { "id": 27, "tasks": ["18.13"] },
-    { "id": 28, "tasks": ["18.14"] },
-    { "id": 29, "tasks": ["18.15"] },
-    { "id": 30, "tasks": ["18.16"] },
-    { "id": 31, "tasks": ["18.17"] }
+    { "id": 0, "tasks": ["1.1", "3.1", "4.1", "9.1", "18.1", "18.3", "18.4"] },
+    { "id": 1, "tasks": ["1.2", "1.3", "1.4", "2.1", "3.2", "4.2", "9.2", "18.2", "18.5"] },
+    { "id": 2, "tasks": ["1.5", "1.6", "1.7", "2.2", "2.3", "3.3", "4.3", "9.3", "18.6"] },
+    { "id": 3, "tasks": ["2.4", "3.4", "4.4", "5.1", "18.7"] },
+    { "id": 4, "tasks": ["3.5", "4.5", "5.2", "5.3", "18.8"] },
+    { "id": 5, "tasks": ["5.4"] },
+    { "id": 6, "tasks": ["5.5", "7.1"] },
+    { "id": 7, "tasks": ["7.2", "8.1"] },
+    { "id": 8, "tasks": ["7.3", "8.2", "9.4"] },
+    { "id": 9, "tasks": ["8.3", "9.5"] },
+    { "id": 10, "tasks": ["8.4", "9.6"] },
+    { "id": 11, "tasks": ["8.5", "11.1"] },
+    { "id": 12, "tasks": ["11.2", "11.3", "11.4"] },
+    { "id": 13, "tasks": ["11.5"] },
+    { "id": 14, "tasks": ["11.6"] },
+    { "id": 15, "tasks": ["13.1"] },
+    { "id": 16, "tasks": ["13.2", "13.3"] },
+    { "id": 17, "tasks": ["13.4"] },
+    { "id": 18, "tasks": ["16.1"] },
+    { "id": 19, "tasks": ["16.2"] },
+    { "id": 20, "tasks": ["16.3"] },
+    { "id": 21, "tasks": ["16.4", "16.5"] },
+    { "id": 22, "tasks": ["18.9"] },
+    { "id": 23, "tasks": ["18.10"] },
+    { "id": 24, "tasks": ["18.11"] },
+    { "id": 25, "tasks": ["18.12"] },
+    { "id": 26, "tasks": ["18.13"] },
+    { "id": 27, "tasks": ["18.14"] },
+    { "id": 28, "tasks": ["18.15"] },
+    { "id": 29, "tasks": ["18.16"] },
+    { "id": 30, "tasks": ["18.17"] },
+    { "id": 31, "tasks": ["20.1"] },
+    { "id": 32, "tasks": ["14.1"] },
+    { "id": 33, "tasks": ["14.2", "14.3"] },
+    { "id": 34, "tasks": ["14.4", "20.2"] },
+    { "id": 35, "tasks": ["20.3"] },
+    { "id": 36, "tasks": ["21.1"] },
+    { "id": 37, "tasks": ["21.2"] }
   ]
 }
 ```

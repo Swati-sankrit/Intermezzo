@@ -1,6 +1,8 @@
-import { createSettingsStore, type SettingsStore } from '../haunts/engine';
+import { createSettingsStore, KEYS, parseSettings } from '../haunts/engine/settings';
+import type { SettingsStore } from '../haunts/engine';
 
-let store: SettingsStore | null = null;
+const GLOBAL_SLOT = '__rodHauntSettingsStore';
+type Slot = { [GLOBAL_SLOT]?: SettingsStore };
 
 function getStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
   // Accessing localStorage can throw (blocked cookies, private mode).
@@ -11,11 +13,36 @@ function getStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
   }
 }
 
+const WATCHED_KEYS: readonly string[] = [KEYS.sound, KEYS.mode, KEYS.gentleLegacy, KEYS.noticeSeen, KEYS.headphonesTipSeen];
+
+/** Another tab wrote a setting: take its values, so every view here agrees with storage. */
+function followOtherTabs(target: SettingsStore): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('storage', (e) => {
+    if (e.key !== null && !WATCHED_KEYS.includes(e.key)) return;
+    const storage = getStorage();
+    if (storage === null) return;
+    target.set(parseSettings((key) => {
+      try {
+        return storage.getItem(key);
+      } catch {
+        return null;
+      }
+    }));
+  });
+}
+
 /**
- * The one settings store for the app. HauntLayer, HauntControl and the engine
- * all call this, so a toggle in the top bar reaches the engine.
+ * The one settings store for the app. HauntLayer, HauntControl, The Séance and the
+ * engine all call this. The instance is kept on `globalThis`, so a second copy of
+ * this module (hot reload, duplicated chunk) reuses it instead of making its own.
  */
 export function getHauntSettingsStore(): SettingsStore {
-  store ??= createSettingsStore(getStorage());
-  return store;
+  const slot = globalThis as Slot;
+  if (slot[GLOBAL_SLOT] === undefined) {
+    const created = createSettingsStore(getStorage());
+    followOtherTabs(created);
+    slot[GLOBAL_SLOT] = created;
+  }
+  return slot[GLOBAL_SLOT];
 }

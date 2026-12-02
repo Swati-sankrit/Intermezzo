@@ -64,7 +64,7 @@ export function HauntStage({ hostsRef }: HauntStageProps) {
     const left = leftRef.current;
     const right = rightRef.current;
     if (!root || !left || !right) return;
-    callbackRef.current?.({ root, left, right });
+    callbackRef.current?.({ root, left, right, page: () => document.querySelector<HTMLElement>('.reader__page') });
     return () => callbackRef.current?.(null);
   }, []);
 

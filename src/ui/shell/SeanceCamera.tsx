@@ -1,16 +1,13 @@
 import { useState } from 'react';
-import { loadChoice, saveChoice, type CameraChoice } from '../../attention/storage';
+import type { CameraChoice } from '../../attention/storage';
+import { cameraChoiceStore, useCameraChoice } from '../choiceStore';
 
 /** Camera choice. It only saves the choice; the attention module asks for the camera when a book opens. */
 export function SeanceCamera() {
-  const [choice, setChoice] = useState<CameraChoice | null>(() => loadChoice());
+  const choice = useCameraChoice();
   const [failed, setFailed] = useState(false);
 
-  const pick = (next: CameraChoice) => {
-    const ok = saveChoice(next);
-    setFailed(!ok);
-    if (ok) setChoice(next);
-  };
+  const pick = (next: CameraChoice) => setFailed(!cameraChoiceStore.set(next));
 
   return (
     <fieldset className="seance__group" aria-describedby="seance-camera-note">

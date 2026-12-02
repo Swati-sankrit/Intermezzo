@@ -5,10 +5,14 @@
 import fc from 'fast-check';
 import type { HauntMode } from '../types';
 
-/** 'all' = no `modes` field; 'cn' = Classic and Nightmare; 'c' = Classic only; 'n' = Nightmare only. */
-export type ModesSpec = 'all' | 'cn' | 'c' | 'n';
+/**
+ * 'all' = no `modes` field; 's' = the three scary modes (Classic, Nightmare, Too Scary), as the real knock and
+ * Sting layers declare; 'cn' = Classic and Nightmare; 'c' = Classic only; 'n' = Nightmare only.
+ */
+export type ModesSpec = 'all' | 's' | 'cn' | 'c' | 'n';
 export const MODES: Record<ModesSpec, readonly HauntMode[] | undefined> = {
   all: undefined,
+  s: ['classic', 'nightmare', 'tooScary'],
   cn: ['classic', 'nightmare'],
   c: ['classic'],
   n: ['nightmare'],
@@ -67,8 +71,8 @@ export interface Script {
 const unitArb = fc.integer({ min: 0, max: 999_999 }).map((n) => n / 1_000_000);
 const seedArb = (max: number) => fc.array(unitArb, { minLength: 2, maxLength: max });
 
-const modeArb: fc.Arbitrary<HauntMode> = fc.constantFrom('gentle', 'classic', 'nightmare');
-const nonGentleArb: fc.Arbitrary<HauntMode> = fc.constantFrom('classic', 'nightmare');
+const modeArb: fc.Arbitrary<HauntMode> = fc.constantFrom('gentle', 'classic', 'nightmare', 'tooScary');
+const nonGentleArb: fc.Arbitrary<HauntMode> = fc.constantFrom('classic', 'nightmare', 'tooScary');
 const keyArb = fc.constantFrom('A', 'B', 'C');
 
 const leadModesArb: fc.Arbitrary<ModesSpec> = fc.oneof(
@@ -78,6 +82,7 @@ const leadModesArb: fc.Arbitrary<ModesSpec> = fc.oneof(
 );
 const layerArb: fc.Arbitrary<LayerSpec> = fc.record({
   modes: fc.oneof(
+    { weight: 2, arbitrary: fc.constant<ModesSpec>('s') },
     { weight: 3, arbitrary: fc.constant<ModesSpec>('cn') },
     { weight: 2, arbitrary: fc.constant<ModesSpec>('all') },
     { weight: 1, arbitrary: fc.constantFrom<ModesSpec>('c', 'n') },

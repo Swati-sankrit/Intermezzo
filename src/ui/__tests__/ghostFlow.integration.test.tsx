@@ -15,14 +15,14 @@
 // So the Ghost's box is derived from the regions the engine passed to `ghostFigure.start`, and is
 // compared with the column box.
 //
-// Random draws (Return_Moment). `returnMoment.ts` draws `deps.random` (= `extraRandom`) ten times,
-// in the order of ROLL_KEYS: jump, calm, calmLen, jumpLen, glitchLen, flickers, evidence,
+// Random draws (Return_Moment). `returnMoment.ts` draws `deps.random` (= `extraRandom`) nine times,
+// in the order of ROLL_KEYS: calm, calmLen, jumpLen, glitchLen, flickers, evidence,
 // evidenceMsg, evidenceRun, spoiler. The roster also draws `extraRandom` once per haunt start, but
-// only during a look-away. So the test feeds a queue of ten explicit values right before `present`
+// only during a look-away. So the test feeds a queue of nine explicit values right before `present`
 // and fails if it is not consumed exactly. Outside the queue every draw is 0.9, and `random`
 // (the Level_Logic lead pick) is fixed, so the lead haunt never decides the outcome.
-//   jump 0.1 (< 0.35 Classic chance) -> Jumpscare; calm 0.9 (>= 0.75) -> no False_Calm, so the
-//   Jumpscare starts at 0; jumpLen 0.5 -> it lasts 700 + 250 = 950 ms; the moment lasts 2000 ms.
+//   After a 12 s look-away in Classic the Jumpscare is planned by the rule alone (5000 ms or more, no roll);
+//   calm 0.9 (>= 0.75) -> no False_Calm, so the Jumpscare starts at 0; jumpLen 0.5 -> it lasts 700 + 250 = 950 ms; the moment lasts 2000 ms.
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHauntEngine } from '../../haunts/engine/engine';
@@ -43,7 +43,7 @@ import { measureRegions } from '../measureRegions';
 const VIEWPORT = { width: 1000, height: 800 };
 const COLUMN = { left: 300, right: 700, top: 100, bottom: 700 };
 const GHOST_LABEL = 'A ghost stands nearby';
-const RETURN_ROLLS = [0.1, 0.9, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
+const RETURN_ROLLS = [0.9, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
 
 interface Box { left: number; right: number; top: number; bottom: number }
 const toRect = (b: Box): DOMRect =>

@@ -2,9 +2,9 @@
  * Haunt modes. Pure: no DOM, audio, timer, clock or random access.
  */
 
-export type HauntMode = 'gentle' | 'classic' | 'nightmare';
+export type HauntMode = 'gentle' | 'classic' | 'nightmare' | 'tooScary';
 
-export const HAUNT_MODES: readonly HauntMode[] = ['gentle', 'classic', 'nightmare'];
+export const HAUNT_MODES: readonly HauntMode[] = ['gentle', 'classic', 'nightmare', 'tooScary'];
 
 export const DEFAULT_MODE: HauntMode = 'classic';
 

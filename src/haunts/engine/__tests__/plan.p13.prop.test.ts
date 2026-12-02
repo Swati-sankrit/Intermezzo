@@ -24,7 +24,7 @@ const taggedArb: fc.Arbitrary<{ cls: CapClass; raw: unknown; value?: number }> =
 );
 
 describe('Volume_Cap parsing', () => {
-  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.4
+  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.8
   // **Validates: Requirements 6.14, 6.15**
   it('Property 13: any raw value gives a finite number in [0, 1]', () => {
     fc.assert(
@@ -39,7 +39,7 @@ describe('Volume_Cap parsing', () => {
     );
   });
 
-  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.4
+  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.8
   // **Validates: Requirements 6.14, 6.15**
   it('Property 13: the decimal text of a number in [0, 1] parses back to that number', () => {
     fc.assert(
@@ -50,9 +50,9 @@ describe('Volume_Cap parsing', () => {
     );
   });
 
-  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.4
+  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.8
   // **Validates: Requirements 6.14, 6.15**
-  it('Property 13: empty, non-numeric, out-of-range and non-string input gives 0.4', () => {
+  it('Property 13: empty, non-numeric, out-of-range and non-string input gives 0.8', () => {
     const invalidArb = fc.oneof(emptyCapTextArb, nonNumericCapTextArb, outOfRangeCapTextArb, nonStringCapArb);
     fc.assert(
       fc.property(invalidArb, (raw) => {
@@ -62,15 +62,15 @@ describe('Volume_Cap parsing', () => {
     );
   });
 
-  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.4
+  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.8
   // **Validates: Requirements 6.14, 6.15**
-  it('Property 13: the default is 0.4', () => {
-    expect(DEFAULT_VOLUME_CAP).toBe(0.4);
-    expect(parseVolumeCap(undefined)).toBe(0.4);
-    expect(parseVolumeCap(null)).toBe(0.4);
+  it('Property 13: the default is 0.8', () => {
+    expect(DEFAULT_VOLUME_CAP).toBe(0.8);
+    expect(parseVolumeCap(undefined)).toBe(0.8);
+    expect(parseVolumeCap(null)).toBe(0.8);
   });
 
-  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.4
+  // Feature: haunt-feature, Property 13: Volume_Cap parsing falls back to 0.8
   // **Validates: Requirements 6.14, 6.15**
   it('Property 13: valid text and each invalid class are common, and each class gets the right result', () => {
     const seen: Record<CapClass | 'runs', number> = {

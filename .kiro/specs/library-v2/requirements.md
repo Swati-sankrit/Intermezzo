@@ -42,6 +42,8 @@ Suggested build order (informational only, not a requirement): cover grid with h
 - **Story_Start**: The Position (chapter index, paragraph index) of the first paragraph of the story.
 - **Story_End**: The last chapter of the story, before any Back_Matter. Progress and finishing end at its last paragraph.
 - **Reading_Chunk**: One or more consecutive paragraphs of the same chapter, joined in order, that the reader opens with one click.
+- **Reader_View**: The screen that shows one book's Reading_Chunks (`src/ui/ReaderView.tsx`).
+- **Gesture_Gate**: The pure function that turns wheel, trackpad, and key inputs into at most one reveal per gesture.
 - **Chunk_Merger**: The pure function that groups paragraphs of one book into Reading_Chunks.
 - **Data_Model**: The single versioned record that holds the Profile, Shelves, Book_Entries, Positions, per-book Stats, and Daily_Stats. It contains no book text.
 - **Schema_Version**: A positive whole number stored in the Data_Model that identifies its shape. The first Library-v2 version is 2. Version 1 is the legacy, unversioned data.
@@ -258,7 +260,7 @@ Suggested build order (informational only, not a requirement): cover grid with h
 
 #### Acceptance Criteria
 
-1. WHEN a book is loaded, THE Chunk_Merger SHALL group the paragraphs of each chapter, in order, into Reading_Chunks that each hold at least 40 words.
+1. WHEN a book is loaded, THE Chunk_Merger SHALL group the paragraphs of each chapter, in order, into Reading_Chunks that each hold at least 40 words, except a chapter's last Reading_Chunk as limited by criteria 5 and 6.
 2. THE Chunk_Merger SHALL keep every paragraph whole and SHALL NOT split a paragraph across two Reading_Chunks.
 3. THE Chunk_Merger SHALL keep a paragraph of 40 words or more as its own Reading_Chunk.
 4. THE Chunk_Merger SHALL NOT merge paragraphs of different chapters into one Reading_Chunk.
@@ -268,6 +270,8 @@ Suggested build order (informational only, not a requirement): cover grid with h
 8. THE Chunk_Merger SHALL separate merged paragraphs inside a Reading_Chunk with a paragraph break, so that the reader sees them as separate paragraphs.
 9. THE Chunk_Merger SHALL be a pure function with no DOM access.
 10. THE Library_App SHALL save and restore Positions by the index of the first paragraph of the active Reading_Chunk, so that Positions saved before this spec remain valid.
+11. THE Chunk_Merger SHALL join a heading (a chapter or section title line) to the content that follows it in the same chapter, so that a Reading_Chunk never ends with a heading unless the heading is the last text of the chapter. For example, "I", "Mr. Sherlock Holmes", and the first paragraph SHALL form one Reading_Chunk.
+12. FOR ALL chapters, every Reading_Chunk SHALL hold at least 40 words except the chapter's last Reading_Chunk, which MAY hold fewer only when no earlier Reading_Chunk exists to receive it (invariant property).
 
 ### Requirement 11: Visual Design
 
@@ -479,7 +483,7 @@ Suggested build order (informational only, not a requirement): cover grid with h
 
 1. THE Library_App SHALL include fast-check property tests for each of the following: the Serializer round trip, the Position save and restore round trip, the Migrator keeping the saved Position, Average_Pace, and Book_Entry of generated Legacy_Data (including idempotence on migrated data), the shelf invariant, the Front_Matter_Detector, and the Chunk_Merger.
 2. THE Front_Matter_Detector property test SHALL check that the Story_Start never lies after the first story paragraph when landmarks exist, that every skipped chapter precedes the Story_Start, and that inputs without landmarks or markers return the first paragraph of the first chapter.
-3. THE Chunk_Merger property test SHALL check that joining the Reading_Chunks returns the original paragraphs in the original order, that no Reading_Chunk spans two chapters, that no paragraph is split, and that every Reading_Chunk holds at least 40 words except where Requirement 10 criterion 6 allows fewer.
+3. THE Chunk_Merger property test SHALL check that joining the Reading_Chunks returns the original paragraphs in the original order, that no Reading_Chunk spans two chapters, that no paragraph is split, and that every Reading_Chunk holds at least 40 words except a chapter's last Reading_Chunk as allowed by Requirement 10 criterion 12, and that no Reading_Chunk ends with a heading unless the heading ends the chapter.
 4. WHERE time allows, THE Library_App MAY include one property test named "Daily totals sum to per-book totals", checking criterion 20.18, and a few example tests for the Stats rule that no count decreases.
 5. THE Library_App SHALL use example tests, with a few representative cases each, for the remaining behaviour: Local_Store write failure, unavailable storage, and a newer Schema_Version, using a fake localStorage and a fake IndexedDB; Library_Screen cards showing title and author, the "Open your own book" control, and card selection by mouse click and by keyboard; Hover_Card display on hover and on focus and its dismissal with Escape; the reading-time formatter; the Catalogue_Data check that every entry has a two-sentence description, one or two Mood_Tags, and cover and EPUB files that exist at exactly the case-sensitive path in the entry (including `public/books/dracula.epub`); the README listing of every bundled asset; the display name length rule; Onboarding having at most three steps and a working "Skip introduction"; "Delete my profile" keeping books; two uploads with equal name and size but different bytes receiving different Book_Ids; and reduced-motion styles removing lift and tilt.
 6. IF a Local_Store example test covers write failure or unavailable storage, THEN THE test SHALL assert that previously saved data is unchanged and that the Local_Store reports the failure to its caller instead of returning a default value.
@@ -489,3 +493,29 @@ Suggested build order (informational only, not a requirement): cover grid with h
 10. WHEN a property test finds a counterexample, THE developer SHALL record the failing property, the shrunk counterexample, and the seed in `docs/BUILD_LOG.md` before changing the test or the code under test.
 11. WHEN a test task is completed, THE developer SHALL report which properties were added, how many cases ran, and any counterexample found.
 12. THE developer SHALL NOT weaken, delete, or mock the function under test to make a failing test pass.
+
+### Requirement 24: Reader fixes from browser test
+
+**User Story:** As a reader, I want a clean page that I can advance by scrolling or keys, and a chapter ending I can see, so that reading flows without hunting for controls.
+
+#### Acceptance Criteria
+
+1. THE Reader_View SHALL render no chapter title outside the reading column.
+2. WHEN the reader scrolls down with a mouse wheel or trackpad, THE Reader_View SHALL reveal the next Reading_Chunk, as a click does.
+3. WHEN the reader presses ArrowDown, Space, or PageDown, THE Reader_View SHALL reveal the next Reading_Chunk.
+4. WHILE a text field, button, link, select, or other form control has focus, THE Reader_View SHALL ignore ArrowDown, Space, and PageDown for revealing.
+5. THE Reader_View SHALL reveal at most one Reading_Chunk per scroll gesture, grouping wheel events into one gesture until a quiet gap of about 250 ms.
+6. THE Reader_View SHALL reveal at most one Reading_Chunk per about 600 ms, whatever the input.
+7. (Superseded by 24.17.) WHEN the reader scrolls up, THE Reader_View SHALL let the reader view earlier Reading_Chunks without changing the saved Position.
+8. WHEN a Reading_Chunk is revealed by scroll or key, THE Reader_View SHALL leave keyboard focus where it was.
+9. WHILE Reduced_Motion is set, THE Reader_View SHALL reveal Reading_Chunks with simple fades.
+10. (Superseded by 24.18.) WHEN the last Reading_Chunk of a chapter is open, THE Reader_View SHALL show "Chapter complete" and "Next chapter" directly after that chunk, in the flow of the page and not pinned to the bottom of the screen.
+11. (Superseded by 24.14 and 24.18.) WHEN the chapter ends and that block is outside the viewport, THE Reader_View SHALL scroll it into view.
+12. THE Reader_View SHALL keep the whole reading flow usable by keyboard alone.
+13. THE Gesture_Gate SHALL be a pure function with no DOM access, so that criteria 5 and 6 can be tested without a browser.
+14. THE Reader_View SHALL use a fixed layout that fits the screen, with no page scroll and no scrollbar, and with the active Reading_Chunk positioned as before the scroll change.
+15. THE Gesture_Gate SHALL reveal on a downward wheel event whatever the position of the active Reading_Chunk on screen (the "bottom of the chunk in view" rule is removed; any wheel "in view" wording above is superseded by this criterion).
+16. WHEN the reader scrolls down with a mouse wheel or trackpad, THE Reader_View SHALL reveal one Reading_Chunk per gesture within the limits of criteria 5 and 6 and SHALL prevent the page from moving.
+17. WHEN the reader scrolls up, THE Reader_View SHALL reveal nothing, change nothing, and prevent the page from moving.
+18. WHEN the last Reading_Chunk of a chapter is open, THE Reader_View SHALL show "Chapter complete" and "Next chapter" on screen directly after that chunk, within the fixed layout and without scrolling.
+19. WHEN the chapter ends and keyboard focus was on the reading surface, THE Reader_View SHALL move focus to "Next chapter" without scrolling.

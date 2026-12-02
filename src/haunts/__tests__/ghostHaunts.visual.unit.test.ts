@@ -191,8 +191,37 @@ describe('jumpscare', () => {
     expect(gain.valueAt(0.01)).toBeLessThan(target);
     expect(run.sources()).toHaveLength(0);
   });
-  it('Nightmare shows ghost-face.png and Classic shows ghost-standing.png, never SVG', async () => {
-    const expected = [['nightmare', '/ghosts/ghost-face.png'], ['classic', '/ghosts/ghost-standing.png']] as const;
+  it('the Too Scary face is larger than the Nightmare face, which is the largest box that fits', async () => {
+    const sizes: Record<string, { w: number; h: number }> = {};
+    for (const mode of ['nightmare', 'tooScary'] as const) {
+      const w = make();
+      await w.beginEffect(jumpscare, plan({ jumpscare: { ...JUMP, render: 'full' } }), true, mode);
+      const overlay = w.overlays('jumpscare')[0];
+      const pic = overlay.querySelector<HTMLElement>('.haunt-picture')!;
+      sizes[mode] = { w: parseFloat(pic.style.width), h: parseFloat(pic.style.height) };
+      expect(overlay.style.overflow).toBe('hidden'); // what passes the viewport is clipped, no scroll
+      jumpscare.end();
+      w.dispose();
+    }
+    const largest = imageBox(4, GHOST_IMAGE_GEOMETRY['ghost-face.png'].visible, { width: 1000, height: 700 })!;
+    expect(sizes.nightmare.w).toBeCloseTo(largest.width, 6);
+    expect(sizes.tooScary.w).toBeGreaterThan(sizes.nightmare.w);
+    expect(sizes.tooScary.h).toBeGreaterThan(sizes.nightmare.h);
+    expect(sizes.tooScary.w).toBeLessThanOrEqual(sizes.nightmare.w * 1.25 + 1e-6);
+  });
+  it('a side layer ignores a zoom request and stays inside its region', async () => {
+    const w = make();
+    const port = w.gate.open('zoom-check');
+    const layer = port.visual.createLayer('left');
+    layer.setImage('ghost-face.png', { step: 4, ...GHOST_IMAGE_GEOMETRY['ghost-face.png'], zoom: 1.25 });
+    const pic = w.root.querySelector<HTMLElement>('.haunt-picture')!;
+    expect(parseFloat(pic.style.width)).toBeLessThanOrEqual(300 + 1e-6);
+    port.close();
+  });
+  it('Too Scary and Nightmare show ghost-face.png and Classic shows ghost-standing.png, never SVG', async () => {
+    const expected = [
+      ['tooScary', '/ghosts/ghost-face.png'], ['nightmare', '/ghosts/ghost-face.png'], ['classic', '/ghosts/ghost-standing.png'],
+    ] as const;
     for (const [mode, src] of expected) {
       const w = make();
       await w.beginEffect(jumpscare, plan({ jumpscare: { ...JUMP, render: 'full' } }), true, mode);

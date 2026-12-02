@@ -10,13 +10,14 @@ import { applyGain, attach, buildGraph, newRecord, type ChannelRecord, type Grap
 import { valueAt } from './gainSchedule';
 import type { AudioAdapter, AudioAdapterDeps, UnlockEvent } from './audioTypes';
 import { startJumpPlayback } from './jumpPlayback';
+import { startStingPlayback } from './stingPlayback';
 
 export { CAP_RAMP_MS, SOUND_OFF_RAMP_MS, LIMITER } from './audioTypes';
 export type {
   AudioAdapter, AudioAdapterDeps, AudioChannel, GainRamp, OpenChannelOptions, RampKind, ReadyCallback, UnlockTarget,
 } from './audioTypes';
 
-const UNLOCK_EVENTS: readonly UnlockEvent[] = ['pointerdown', 'keydown'];
+const UNLOCK_EVENTS: readonly UnlockEvent[] = ['pointerdown', 'keydown', 'click', 'touchend'];
 
 export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
   let graph: Graph | null = null;
@@ -104,17 +105,23 @@ export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
   }
 
   arm();
+  // The reader already clicked (for example to open the book): do not wait for another gesture.
+  if (deps.gestureSeen?.() === true) unlock();
 
   return {
     openChannel(opts) {
       const jumpSound = opts?.jumpSound === true;
-      const rec = newRecord(jumpSound);
+      const sting = opts?.sting === true;
+      const rec = newRecord(jumpSound, jumpSound || sting);
       channels.add(rec);
       if (graph !== null) attach(graph, rec);
       let jumpPlayed = false;
       let stopJump: (() => void) | null = null;
+      let stingPlayed = false;
+      let stopSting: (() => void) | null = null;
       return {
         jumpSound,
+        fastAttack: rec.fast,
         whenReady(cb) {
           if (rec.closed) return () => {};
           rec.waiters.add(cb);
@@ -146,9 +153,21 @@ export function createAudioAdapter(deps: AudioAdapterDeps): AudioAdapter {
           }
           return stopJump !== null;
         },
+        playSting(buffer, reduced, onEnd) {
+          // One playback per channel; the gate opens a new channel for every Sting.
+          if (rec.closed || stingPlayed || !sting || !ready || graph === null || rec.node === null) return false;
+          stingPlayed = true;
+          try {
+            stopSting = startStingPlayback(graph.ctx, rec.node, buffer, reduced, onEnd);
+          } catch (e) {
+            deps.warn?.(`sting failed: ${e instanceof Error ? e.message : String(e)}`);
+          }
+          return stopSting !== null;
+        },
         close() {
           if (rec.closed) return;
           stopJump?.();
+          stopSting?.();
           rec.closed = true;
           rec.waiters.clear();
           rec.pending = null;

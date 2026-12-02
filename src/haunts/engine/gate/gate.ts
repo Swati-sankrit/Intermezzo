@@ -5,6 +5,7 @@
  * they ask for passes through `scaleGains` before it reaches a channel.
  */
 import { KEYS } from '../settings';
+import type { HauntMode } from '../ghost/mode';
 import type { AudioOut, Gate, GatePort } from '../types';
 import { createAudibleHub } from './audible';
 import { createAudioAdapter } from './audioAdapter';
@@ -18,6 +19,7 @@ import { allocateFlashRates, parseVolumeCap, planFadeOut } from './plan';
 import { createPortTicks } from './tickHost';
 import { createVisualAdapter } from './visualAdapter';
 import { sharedJumpSoundLoader } from './jumpSoundLoader';
+import { createStingHost } from './stingHost';
 
 export type { GateDeps, StorageEventTarget } from './gateTypes';
 
@@ -31,6 +33,8 @@ export function createGate(deps: GateDeps): Gate {
   let soundOn = true;
   let osReduced = deps.reducedMotion.get();
   let appReduced = false;
+  /** Sets the fade-in floor of rising ramps (plan.ts `planFadeIn`). Classic until the engine says otherwise. */
+  let hauntMode: HauntMode = 'classic';
   let disposed = false;
   let nextId = 1;
 
@@ -53,10 +57,15 @@ export function createGate(deps: GateDeps): Gate {
   /** Recompute every target, then apply the ramps chosen by `planGains` (see gainPlan.ts for the rules). */
   function planAudio(kind: RampKind, capDropped = false): void {
     capDeadlineSec = runAudioPass({
-      ports: [...ports], kind, capDropped, deadlineSec: capDeadlineSec, soundOn, audioReady: audio.isReady(),
-      cap, reduced: isReduced(), nowSec: audio.now(),
+      ports: [...ports, ...stings.records()], kind, capDropped, deadlineSec: capDeadlineSec, soundOn, audioReady: audio.isReady(),
+      cap, reduced: isReduced(), nowSec: audio.now(), mode: hauntMode,
     });
   }
+
+  const stings = createStingHost({
+    audio, scheduler: deps.scheduler, buffer: () => jumpSound.buffer(), reduced: () => isReduced(),
+    plan: (kind) => planAudio(kind),
+  });
 
   function planVisual(): void {
     visual.applyRates(allocateFlashRates(visual.requests(), isReduced()));
@@ -100,6 +109,7 @@ export function createGate(deps: GateDeps): Gate {
     ports.delete(p);
     for (const off of [...p.audibleOffs]) off();
     p.audibleOffs.clear();
+    stings.closeOwner(p.id);
     p.channel.close();
     p.closeVisual();
     planAudio('fade');
@@ -113,6 +123,7 @@ export function createGate(deps: GateDeps): Gate {
     p.fadeMs = ms;
     p.fadeEndSec = Math.min(p.fadeEndSec ?? Infinity, audio.now() + ms / 1000); // a later fade never extends the deadline
     p.pv.fadeOut(ms);
+    stings.fadeOwner(p.id, ms);
   }
 
   function replanAfterFade(): void {
@@ -137,6 +148,10 @@ export function createGate(deps: GateDeps): Gate {
         planAudio('fade');
       },
       onTick: (cb, periodMs) => rec.ticks.onTick(cb, periodMs),
+      playSting(spec) {
+        if (rec.closed || rec.faded || disposed || !soundOn) return false;
+        return stings.play(rec.id, spec);
+      },
       onAudibleChange(cb) {
         if (rec.closed) return () => {};
         const off = audible.subscribe(cb);
@@ -165,7 +180,7 @@ export function createGate(deps: GateDeps): Gate {
     return port;
   }
 
-  const returns = createReturnHost({ openPort, scheduler: deps.scheduler, root: deps.hosts.root, reduced: isReduced, warn });
+  const returns = createReturnHost({ openPort, scheduler: deps.scheduler, root: deps.hosts.root, page: deps.hosts.page, reduced: isReduced, warn });
 
   return {
     open: (hauntId) => openPort(hauntId, false),
@@ -179,7 +194,12 @@ export function createGate(deps: GateDeps): Gate {
       if (soundOn === on) return;
       soundOn = on;
       planAudio(on ? 'fade' : 'soundOff');
+      if (!on) stings.soundOff();
       audible.notify();
+    },
+    setHauntMode(mode) {
+      // Applies to rises planned from now on; a ramp already running keeps its length.
+      hauntMode = mode;
     },
     setReducedMotion(on) {
       if (appReduced === on) return;
@@ -197,6 +217,7 @@ export function createGate(deps: GateDeps): Gate {
       if (disposed) return;
       disposed = true;
       returns.dispose();
+      stings.dispose();
       audible.clear();
       for (const p of [...ports]) closePort(p);
       offRequest();

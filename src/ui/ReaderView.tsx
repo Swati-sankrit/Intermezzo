@@ -11,6 +11,7 @@ import { useReadingContext } from './readingContext';
 import type { ReaderSession } from './bookSession';
 import type { OpenStatus } from './readerState';
 import { useReader } from './useReader';
+import { READING_SURFACE, useRevealInput, type RevealFocus } from './useRevealInput';
 import './theme.css';
 import './ReaderView.css';
 
@@ -59,6 +60,19 @@ export function ReaderView({ session, library, onLeave, saveFailure = null, onDi
     };
   }, []);
 
+  const completeRef = useRef<HTMLElement | null>(null);
+  // When the chapter ends with focus on the reading surface, move it to "Next chapter" (no scrolling).
+  const wasComplete = useRef(r.chapterComplete);
+  useEffect(() => {
+    const justEnded = r.chapterComplete && !wasComplete.current;
+    wasComplete.current = r.chapterComplete;
+    if (!justEnded) return;
+    const onSurface = !!document.activeElement?.closest(READING_SURFACE);
+    if (onSurface) completeRef.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  }, [r.chapterComplete]);
+  const revealFocus = useRef<RevealFocus>(null);
+  const wheelRef = useRevealInput({ advance: r.advance, enabled: !!r.book && !r.chapterComplete, focusRef: revealFocus });
+
   const leave = () => {
     r.closeBook();
     onLeave?.();
@@ -78,7 +92,7 @@ export function ReaderView({ session, library, onLeave, saveFailure = null, onDi
         chapterIndex: r.chapterIndex,
         paragraphIndex: r.paragraphIndex,
         chapterComplete: r.chapterComplete,
-        paragraphText: r.paragraphs[r.paragraphIndex]?.text ?? '',
+        paragraphTexts: r.chunkParagraphs.map((p) => p.text),
       }
     : undefined;
 
@@ -106,9 +120,9 @@ export function ReaderView({ session, library, onLeave, saveFailure = null, onDi
             {cameraIndicator}
           </header>
 
-          <main className="reader__page">
+          <main className="reader__page" ref={wheelRef}>
             <p className="reader__book">{bookTitle}</p>
-            {chapter?.title ? <h1 className="reader__chapter">{chapter.title}</h1> : null}
+            {chapter?.title ? <h1 className="reader__sr-only">{chapter.title}</h1> : null}
             <ErrorBanner error={r.error} />
             <NoticeBanner
               text={r.notice !== dismissedNotice ? r.notice : null}
@@ -119,11 +133,13 @@ export function ReaderView({ session, library, onLeave, saveFailure = null, onDi
             <ParagraphList
               paragraphs={r.paragraphs}
               activeIndex={r.paragraphIndex}
+              activeEnd={r.lastParagraphIndex}
               onAdvance={r.advance}
               disabled={r.chapterComplete}
+              revealFocus={revealFocus}
             />
             {r.chapterComplete && (
-              <section className="reader__complete" role="status">
+              <section className="reader__complete" role="status" ref={completeRef}>
                 <p className="reader__complete-text">
                   {r.hasNextChapter ? 'Chapter complete.' : 'You have reached the end of the book.'}
                 </p>

@@ -6,7 +6,6 @@
 import fc from 'fast-check';
 import type { HauntMode } from '../mode';
 import type { ReturnInput, ReturnRolls } from '../returnPlanner';
-import { modeArb } from '../../__tests__/arbitraries';
 import { messagePoolArb, paragraphArb, spoilerSourceArb } from './textArbitraries';
 
 export * from './textArbitraries';
@@ -26,7 +25,6 @@ export const edgeFractionArb: fc.Arbitrary<number> = fc.oneof(
 );
 
 export const returnRollsArb: fc.Arbitrary<ReturnRolls> = fc.record({
-  jump: edgeFractionArb,
   calm: edgeFractionArb,
   calmLen: unitFractionArb,
   jumpLen: unitFractionArb,
@@ -38,8 +36,8 @@ export const returnRollsArb: fc.Arbitrary<ReturnRolls> = fc.record({
   spoiler: unitFractionArb,
 });
 
-/** Boundary values around the 10 s and 20 s thresholds and the 60 s legibility ceiling. */
-export const BOUNDARY_AWAY_MS: readonly number[] = [0, 9999, 10_000, 20_000, 20_001, 59_999, 60_000];
+/** Boundary values around the 5 s, 10 s and 20 s thresholds and the 60 s legibility ceiling. */
+export const BOUNDARY_AWAY_MS: readonly number[] = [0, 4999, 5000, 5001, 9999, 10_000, 20_000, 20_001, 59_999, 60_000];
 
 /** awayMs: the boundary values, an ordinary range, and very large values. */
 export const awayMsArb: fc.Arbitrary<number> = fc.oneof(
@@ -48,15 +46,11 @@ export const awayMsArb: fc.Arbitrary<number> = fc.oneof(
   { weight: 1, arbitrary: fc.constantFrom(1e9, 1e12, Number.MAX_SAFE_INTEGER) },
 );
 
-/** Earlier jumpscare outcomes, oldest first. */
-export const historyArb: fc.Arbitrary<boolean[]> = fc.array(fc.boolean(), { minLength: 0, maxLength: 6 });
-
 /** A `ReturnInput` for one fixed mode. */
 export function returnInputArb(mode: HauntMode): fc.Arbitrary<ReturnInput> {
   return fc.record({
     mode: fc.constant(mode),
     awayMs: awayMsArb,
-    history: historyArb,
     rolls: returnRollsArb,
     reducedMotion: fc.boolean(),
     paragraph: paragraphArb,
@@ -69,6 +63,9 @@ export function returnInputArb(mode: HauntMode): fc.Arbitrary<ReturnInput> {
 export const gentleInputArb = returnInputArb('gentle');
 export const classicInputArb = returnInputArb('classic');
 export const nightmareInputArb = returnInputArb('nightmare');
+export const tooScaryInputArb = returnInputArb('tooScary');
 
 /** A `ReturnInput` in any mode, chosen evenly. */
-export const returnInputAnyModeArb: fc.Arbitrary<ReturnInput> = modeArb.chain(returnInputArb);
+export const returnInputAnyModeArb: fc.Arbitrary<ReturnInput> = fc
+  .constantFrom<HauntMode>('gentle', 'classic', 'nightmare', 'tooScary')
+  .chain(returnInputArb);

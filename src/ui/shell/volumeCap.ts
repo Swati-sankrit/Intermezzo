@@ -20,7 +20,7 @@ export function percentToCapText(percent: number): string {
   return String(capToPercent(safe / 100) / 100);
 }
 
-/** The saved cap as a slider position. Missing or unreadable gives 40. */
+/** The saved cap as a slider position. Missing or unreadable gives 80. */
 export function loadVolumeCapPercent(): number {
   let raw: string | null = null;
   try {

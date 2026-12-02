@@ -3,7 +3,9 @@
  * Adapters apply these plans; nothing else in the engine applies the rules.
  */
 
-export const DEFAULT_VOLUME_CAP = 0.4;
+import type { HauntMode } from '../ghost/mode';
+
+export const DEFAULT_VOLUME_CAP = 0.8;
 export const MIN_FADE_IN_MS = 300;
 export const MIN_FADE_IN_REDUCED_MS = 1000;
 export const MAX_FADE_OUT_MS = 800;
@@ -28,7 +30,7 @@ function nonNegative(n: number): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-/** Number in [0, 1] from storage text; otherwise 0.4. */
+/** Number in [0, 1] from storage text; otherwise 0.8. */
 export function parseVolumeCap(raw: unknown): number {
   if (typeof raw !== 'string') return DEFAULT_VOLUME_CAP;
   const text = raw.trim();
@@ -64,9 +66,16 @@ export function allocateFlashRates(
   return clamped.map((r) => ({ key: r.key, rate: r.rate * factor }));
 }
 
-/** At least 300 ms, or at least 1000 ms when reduced. Missing or invalid input gives the minimum. */
-export function planFadeIn(requestedMs: number | undefined, reduced: boolean): number {
-  const min = reduced ? MIN_FADE_IN_REDUCED_MS : MIN_FADE_IN_MS;
+/** The shortest rise in Nightmare and Too Scary (ghost-dread 20.17). */
+export const MIN_FADE_IN_SCARY_MS = 20;
+
+/**
+ * At least 300 ms (Classic, Gentle and the default), at least 20 ms in Nightmare and Too Scary, or at
+ * least 1000 ms when reduced in any mode. Missing or invalid input gives the minimum.
+ */
+export function planFadeIn(requestedMs: number | undefined, reduced: boolean, mode: HauntMode = 'classic'): number {
+  const scary = mode === 'nightmare' || mode === 'tooScary';
+  const min = reduced ? MIN_FADE_IN_REDUCED_MS : scary ? MIN_FADE_IN_SCARY_MS : MIN_FADE_IN_MS;
   if (requestedMs === undefined || !Number.isFinite(requestedMs)) return min;
   return Math.max(min, requestedMs);
 }

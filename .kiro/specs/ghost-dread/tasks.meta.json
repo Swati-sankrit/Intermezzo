@@ -62,6 +62,10 @@
     "17.2 Write property test for the allowlist": {
       "status": "passed",
       "lastRunTimestamp": 1795568911653
+    },
+    "25.6 Jumpscare per mode, Too Scary at the cap with the shake": {
+      "status": "passed",
+      "lastRunTimestamp": 1796207644124
     }
   },
   "executionHistory": {
@@ -1091,6 +1095,160 @@
         "executionId": "d5c3189c-f584-47de-88c6-017cf2aff89c",
         "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
         "timestamp": 1796137508838
+      }
+    ],
+    "24.1 Three-way top bar control and Haunt sound in The Séance": [
+      {
+        "executionId": "ea394510-dc57-422a-be1d-847205897402",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796183400900
+      },
+      {
+        "executionId": "ea394510-dc57-422a-be1d-847205897402",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796183930359
+      }
+    ],
+    "24.2 Find and fix silence while away": [
+      {
+        "executionId": "ea394510-dc57-422a-be1d-847205897402",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796183930733
+      },
+      {
+        "executionId": "ea394510-dc57-422a-be1d-847205897402",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796184416319
+      }
+    ],
+    "24.3 Nightmare 12 s rule in the planner": [
+      {
+        "executionId": "ea394510-dc57-422a-be1d-847205897402",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796184416518
+      },
+      {
+        "executionId": "e4ff451b-58a7-4868-80e8-c4c750a636db",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796185212316
+      },
+      {
+        "executionId": "e4ff451b-58a7-4868-80e8-c4c750a636db",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796185218302
+      },
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796203751440
+      }
+    ],
+    "25.1 Settings: four modes, default cap 0.8, Séance options, Too Scary warning": [
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796203751485
+      },
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796204172576
+      }
+    ],
+    "25.2 Top-bar dropdowns \"Haunt\" and \"Camera\"": [
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796204173102
+      },
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796204423331
+      }
+    ],
+    "25.3 Deterministic Jumpscare decision in the planner and its property tests": [
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796204423828
+      },
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796205488864
+      }
+    ],
+    "25.4 The away Sting": [
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796205489217
+      },
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796206203028
+      }
+    ],
+    "25.5 Per-mode layers: footsteps, knock, Gentle candle only": [
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796206203123
+      },
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796206873301
+      }
+    ],
+    "25.6 Jumpscare per mode, Too Scary at the cap with the shake": [
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796206872685
+      },
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796207711632
+      }
+    ],
+    "25.7 Update gate and haunt tests that encode the relaxed rules": [
+      {
+        "executionId": "843d9448-766f-4f06-bb08-2f0889a12761",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796207711751
+      },
+      {
+        "executionId": "454c53c6-30f2-41f6-a9aa-5994953173cc",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796210130210
+      },
+      {
+        "executionId": "454c53c6-30f2-41f6-a9aa-5994953173cc",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796211078319
+      }
+    ],
+    "25.8 Checkpoint - Deterministic scares and Too Scary complete": [
+      {
+        "executionId": "454c53c6-30f2-41f6-a9aa-5994953173cc",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796211078514
+      },
+      {
+        "executionId": "454c53c6-30f2-41f6-a9aa-5994953173cc",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796211397624
+      }
+    ],
+    "25. Deterministic scares and Too Scary": [
+      {
+        "executionId": "454c53c6-30f2-41f6-a9aa-5994953173cc",
+        "chatSessionId": "sess_f788ac2c-7008-4feb-b520-bd91a2a09fb8",
+        "timestamp": 1796211397686
       }
     ]
   }

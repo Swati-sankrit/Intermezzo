@@ -369,6 +369,7 @@ export function createFakeGate(options: FakeGateOptions = {}): FakeGate {
             };
           },
           setGain: (g) => void gains.push(g),
+          playSting: () => false,
           onTick(cb, periodMs) {
             const entry = { cb, periodMs };
             tickCallbacks.push(entry);
@@ -426,6 +427,9 @@ export function createFakeGate(options: FakeGateOptions = {}): FakeGate {
       calls.push({ type: 'setSoundEnabled', on });
       gate.soundEnabled = on;
     },
+    setHauntMode() {
+      // The fake gate has no fade-in floor to set.
+    },
     setReducedMotion(on) {
       calls.push({ type: 'setReducedMotion', on });
       gate.reducedMotion = on;
@@ -450,6 +454,7 @@ export function createFakeGate(options: FakeGateOptions = {}): FakeGate {
         setGain: () => undefined,
         onAudibleChange: () => () => undefined,
         onTick: () => () => undefined,
+        playSting: () => false,
       };
       const port: ReturnPort = {
         audio: base,
@@ -458,6 +463,7 @@ export function createFakeGate(options: FakeGateOptions = {}): FakeGate {
           glow: { setDim: () => undefined, setGutter: () => undefined },
           createLayer: createFakeLayer,
           createOverlay: () => createFakeLayer('left'),
+      shake: () => undefined,
           runGlitch: (spec) => ({ grantedFlickers: spec.flickers }),
         },
         close: () => undefined,

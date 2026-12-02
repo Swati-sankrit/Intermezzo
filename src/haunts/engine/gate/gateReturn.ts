@@ -23,6 +23,8 @@ export interface ReturnHostDeps {
   openPort(id: string, jumpSound: boolean): GatePort;
   readonly scheduler: TickScheduler;
   readonly root: HTMLElement;
+  /** The reader page element the Too Scary shake moves. Optional: without it nothing shakes. */
+  page?(): HTMLElement | null;
   reduced(): boolean;
   warn(msg: string): void;
 }

@@ -20,8 +20,6 @@ export interface ReturnDeps {
   spoiler: SpoilerHost;
   scheduler: EngineDeps['scheduler'];
   random(): number;
-  /** Demo_Mode, copied into each `ReturnInput`. Missing means false. */
-  demo?: boolean;
   warn(msg: string): void;
 }
 
@@ -34,15 +32,12 @@ export interface ReturnController {
   /** Ends the running Return_Moment at once (effects end, gate state ends). No-op when none runs. */
   abort(reason: 'away' | 'gentle' | 'stop'): void;
   running(): boolean;
-  /** Jumpscare outcomes of earlier Qualifying_Returns, oldest first, last two only. */
-  history(): readonly boolean[];
 }
 
 /** Gate end fades: `away` within 100 ms (Req 3.7); `gentle` 100 ms, within the 800 ms of Req 8.10; `stop` at once. */
 export const ABORT_FADE_MS = { away: 80, gentle: 100, stop: 0 } as const;
 /** The latest the controller ends a moment, so the gate's end fade finishes before its 3000 ms hard end. */
 export const LATEST_END_MS = RETURN_MAX_MS - DEFAULT_END_FADE_MS;
-const HISTORY_KEPT = 2;
 
 interface Live {
   readonly effect: ReturnEffect;
@@ -57,7 +52,7 @@ interface Run {
 }
 
 const ROLL_KEYS: readonly (keyof ReturnRolls)[] = [
-  'jump', 'calm', 'calmLen', 'jumpLen', 'glitchLen', 'flickers', 'evidence', 'evidenceMsg', 'evidenceRun', 'spoiler',
+  'calm', 'calmLen', 'jumpLen', 'glitchLen', 'flickers', 'evidence', 'evidenceMsg', 'evidenceRun', 'spoiler',
 ];
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -66,7 +61,6 @@ function clamp(v: number, lo: number, hi: number): number {
 
 export function createReturnController(deps: ReturnDeps): ReturnController {
   let run: Run | null = null;
-  let past: boolean[] = [];
 
   /** Runs `fn`; a throw goes to `warn`. Returns whether it completed. */
   function attempt(what: string, fn: () => void): boolean {
@@ -89,8 +83,7 @@ export function createReturnController(deps: ReturnDeps): ReturnController {
       spoiler = deps.reading.spoilerSource();
     });
     // The evidence pool (fixed messages and taunts) is built in task 9; until then there is none.
-    const input: ReturnInput = { ...args, history: past, rolls, paragraph, spoiler, messages: [] };
-    return deps.demo === true ? { ...input, demo: true } : input;
+    return { ...args, rolls, paragraph, spoiler, messages: [] };
   }
 
   /** Ends one effect. A port is closed here only for an effect that ends inside the moment; at the end of the moment the gate closes every port with its fade. */
@@ -150,7 +143,6 @@ export function createReturnController(deps: ReturnDeps): ReturnController {
       if (args.mode === 'gentle' || run !== null) return null;
       const plan = planReturn(buildInput(args));
       if (plan.durationMs <= 0) return null;
-      if (plan.qualifying) past = [...past, plan.jumpscare !== null].slice(-HISTORY_KEPT);
       attempt('retire ambient', () => retireAmbient(plan.ambientFadeMs));
       deps.gate.beginReturnMoment();
       const r: Run = { plan, mode: args.mode, live: [], timers: [] };
@@ -164,6 +156,5 @@ export function createReturnController(deps: ReturnDeps): ReturnController {
       finish(ABORT_FADE_MS[reason]);
     },
     running: () => run !== null,
-    history: () => past,
   };
 }

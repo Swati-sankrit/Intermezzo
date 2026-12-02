@@ -29,10 +29,12 @@ export interface ChannelRecord {
   closed: boolean;
   /** Opened with `jumpSound`. Only such a channel may use the jump attack. */
   readonly jump: boolean;
+  /** Opened with `jumpSound` or `sting`: may use the fast attack (gain rule 5). */
+  readonly fast: boolean;
 }
 
-export function newRecord(jump = false): ChannelRecord {
-  return { node: null, restricted: null, sched: SILENT, waiters: new Set(), pending: null, closed: false, jump };
+export function newRecord(jump = false, fast = jump): ChannelRecord {
+  return { node: null, restricted: null, sched: SILENT, waiters: new Set(), pending: null, closed: false, jump, fast };
 }
 
 /** master -> compressor -> destination. A constructor throw means "not ready" (Req 8.7). */
@@ -112,8 +114,8 @@ export function applyGain(ctx: AudioContext, rec: ChannelRecord, rawTarget: numb
   const current = valueAt(rec.sched, now);
   let ms: number;
   const reduced = ramp.reduced === true;
-  if (target > current && rec.jump && ramp.jump === true) ms = planJumpAttack(undefined, reduced);
-  else if (target > current) ms = planFadeIn(ramp.kind === 'fade' ? ramp.requestedMs : undefined, reduced);
+  if (target > current && rec.fast && ramp.jump === true) ms = planJumpAttack(undefined, reduced);
+  else if (target > current) ms = planFadeIn(ramp.kind === 'fade' || ramp.mode !== undefined ? ramp.requestedMs : undefined, reduced, ramp.mode);
   else if (ramp.fallMs !== undefined && Number.isFinite(ramp.fallMs)) ms = Math.max(0, ramp.fallMs);
   else if (ramp.kind === 'cap') ms = CAP_RAMP_MS;
   else if (ramp.kind === 'soundOff') ms = SOUND_OFF_RAMP_MS;

@@ -443,7 +443,7 @@ Rules, in order:
 
 1. **Gentle.** Return `EMPTY_PLAN`: `durationMs: 0` and every optional part `null` (Req 11.5). No Return_Moment starts, so the 3 s rule does not apply; `0` is inside the 0 to 3000 range of Req 11.4.
 2. **Qualifying.** `qualifying = awayMs >= 10_000` (Req 5.1, 11.6).
-3. **Jumpscare.** `jumpscarePolicy.allowed(mode, history)` is true when the jumpscares among the last two `history` entries number fewer than the limit: limit 1 in Classic, 2 in Nightmare. This keeps every window of three consecutive Qualifying_Returns at or below the limit, because the new outcome joins the last two. A Jumpscare is planned when `qualifying && allowed && rolls.jump < probability(mode)`. `probability` is 0.35 in Classic and 0.6 in Nightmare, so Nightmare is strictly higher (Req 5.7). At most one Jumpscare per plan by construction (Req 5.4, 11.9).
+3. **Jumpscare.** [SUPERSEDED by "Deterministic scares and Too Scary": no history, no jump roll.] `jumpscarePolicy.allowed(mode, history)` is true when the jumpscares among the last two `history` entries number fewer than the limit: limit 1 in Classic, 2 in Nightmare. This keeps every window of three consecutive Qualifying_Returns at or below the limit, because the new outcome joins the last two. A Jumpscare is planned when `qualifying && allowed && rolls.jump < probability(mode)`. `probability` is 0.35 in Classic and 0.6 in Nightmare, so Nightmare is strictly higher (Req 5.7). At most one Jumpscare per plan by construction (Req 5.4, 11.9). The forced rule comes first: a Forced_Jumpscare (Req 18, Req 19) is planned before this check, whatever the history and rolls, and is still recorded in `history`. The history limit and the jump roll apply only to non-forced returns, including every Nightmare look-away under 12000 ms.
 4. **False_Calm.** With a Jumpscare, `falseCalmMs` is `300 + round(calmLen * 500)` (so 300 to 800) when `rolls.calm < 0.75`, and `null` otherwise. The Jumpscare starts at `falseCalmMs ?? 0`. Its length is `700 + round(jumpLen * 500)` (700 to 1200). Under reduced motion it renders as a fade (`render: 'fade'`) of `1000 + round(jumpLen * 400)` (1000 to 1400). The ambient fade is 300 ms with a Jumpscare and 600 ms without (both at most 800 ms, Req 3.3).
 5. **Glitch.** Not planned under reduced motion. Otherwise: length `300 + round(glitchLen * 500)` (300 to 800, below 1000 and at least 100), flickers `1 + floor(flickers * 3)` (1 to 3, so at most 3 in any 1000 ms window, Req 6.3). It starts at 0 when no Jumpscare is planned, and at the end of the Jumpscare (`jumpscare.startMs + jumpscare.durationMs`) when one is planned, so it never overlaps the Jumpscare or the False_Calm (Req 5.8, 6.1). If it would not end by 3000 ms it is dropped, and the plan is otherwise unchanged (Req 6.1). Under reduced motion a `fade` of 600 ms replaces it, placed at the same start (Req 3.10, 6.7, 9.10).
 6. **Duration.** `durationMs = min(3000, max(2000, end of every planned part + 300))`, where the parts are the Jumpscare (or its fade), the Glitch (or fade) and the Evidence_Message. The longest case is a Jumpscare that ends at 800 + 1200 = 2000 ms (2200 ms as a reduced-motion fade) followed by a Glitch of up to 800 ms, which ends at 2800 ms or earlier. The final `min` guarantees the 3000 ms bound whatever the parts are. Because the Glitch is dropped when it would not end by 3000 ms, every kept span ends at or before `durationMs`. Evidence is shortened to fit.
@@ -457,7 +457,13 @@ With a Jumpscare, the Glitch starts after the Jumpscare ends, so the False_Calm 
 
 #### Demo jumpscare for filming (Req 18)
 
+[SUPERSEDED for the planner by Requirement 20: the 5 s rule covers it. The `?demo=1` switch stays for the lurking ghost.]
+
 `isDemoMode(window.location.search)` (haunted-shell, `ui/shell/ghostPlacement.ts`) is called once in UI code (`HauntLayer`, as `LurkingGhost` already does) and the boolean is passed to the engine as a new option `demo`. The Return controller copies it into a new optional field `ReturnInput.demo?: boolean` (missing means `false`). `planReturn` never reads `location`. When `demo === true`, mode is Classic or Nightmare, `reducedMotion` is false and `sanitiseAway(awayMs) >= 8000` (`DEMO_AWAY_MS` in `planParts.ts`), `wantJumpscare` is true and ignores `allowed(...)` and the jump roll. `qualifying` keeps its 10 s meaning. The other rolls still shape the False_Calm and Jumpscare lengths, so the plan stays within 3000 ms and the gate rules apply as before. The controller still records the outcome in `history`. Nothing is stored; a reload without `?demo=1` turns it off.
+
+**Nightmare rule (Req 19).** [SUPERSEDED by Requirement 20.] `planParts.ts` gains `NIGHTMARE_AWAY_MS = 12000`. In `planReturn`, `wantJumpscare` is also true when the mode is Nightmare, `reducedMotion` is false and `sanitiseAway(awayMs) >= 12000`, ignoring `allowed(...)` and the jump roll, like the demo rule. Classic keeps its odds, and Gentle and reduced motion never plan a Jumpscare. The demo rule stays (8000 ms in both modes). The plan stays within 3000 ms and the gate rules apply as before.
+
+**Sound while away (Req 17.11).** The footsteps layer (`minLevel` 2) and the knock (`minLevel` 3) are the audible layers in Classic and Nightmare. Task 24.2 checks the unlock path (a reader click must reach the Audio_Unlock listener), the roster scheduling at levels 2 and 3, and the Sound_Setting and Volume_Cap gating, then fixes the cause. Layers stay at or below the cap with a fade-in of at least 300 ms.
 
 ### Ghost_Distance and the away counter (`engine/ghost/ghostDistance.ts`, `engine/awayCounter.ts`)
 
@@ -684,6 +690,8 @@ export function evidencePool(input: TauntInput): readonly string[];
 
 `HauntControl` replaces the Gentle toggle with the same three-way choice (a `<fieldset>` named "Haunt mode" with three radios), keeping the sound toggle. It works with the keyboard alone, exposes the current choice to screen readers through the radio state, and applies within 200 ms because the store notifies synchronously and the engine reacts in `onSettings` (Req 8.4, 8.5, 8.11).
 
+**Amendment (reader sound fixes).** The top bar `HauntControl` now holds only the three-way "Haunt mode" fieldset; the "Haunt sound" and "Gentle mode" buttons are removed (Req 8.4). The "Haunt sound" on/off checkbox moves to `SeanceTab`, next to `SeanceVolume`, and uses the same `rod_haunt_sound` key and default (Req 8.14). Both mode controls call `useHauntSettings()` on the one store from `getHauntSettingsStore()`, so they always agree (Req 8.13). An earlier browser test showed Gentle in the top bar and Nightmare in The Séance; task 24.1 finds the cause and logs it.
+
 ### Engine changes (`engine/engine.ts`)
 
 `EngineDeps` gains:
@@ -872,19 +880,93 @@ These edits are made to `.kiro/specs/haunt-feature/` in the task list, not in th
 | 13.5 | requirements 8.2, `SafetyNotice` text | The notice describes ghosts and glitching, with no moving shadow. |
 | 13.6, 13.7 | `restrictedAudio.ts`, Cap guarantee | One new panner wrapper; it gets the cap, fade-in and attack limits like every other sound (this design, "Panner wrapper" and "Jump channel and the cap guarantee"). |
 
+## Deterministic scares and Too Scary (Requirement 20)
+
+This section supersedes the Jumpscare rules below (Return_Planner rule 3, the Demo and Nightmare paragraphs, `jumpscarePolicy.ts`) and the Gentle whisper layer. Everything else in the planner is unchanged.
+
+**Settings.** `HauntMode` gains `'tooScary'`. `resolveMode` accepts the four names and gives Classic for any other string; stored `gentle`, `classic` and `nightmare` stay valid. `DEFAULT_VOLUME_CAP` in `gate/plan.ts` becomes 0.8, so `loadVolumeCapPercent` gives 80 for a missing value; the Séance slider already runs 0 to 100. `HAUNT_MODE_OPTIONS` gains Too Scary (description of at most 120 characters).
+
+**Top bar.** `HauntControl.tsx` renders two native `<select>` elements, each with a visible `<label>` ("Haunt", "Camera") and a focus ring in `--accent`. "Haunt" reads and writes `useHauntSettings`, so it agrees with `SeanceHaunt`. "Camera" shows On when `loadChoice()` is `camera` and Off otherwise. Changing it calls `saveChoice('camera' | 'no-camera')` and then the attention module's `setCameraOn(true | false)`, which `AttentionLayer` already owns. When the reader has not seen the camera explanation, On opens the existing `ConsentDialog` instead of starting the camera, and `CameraIndicator` stays the only indicator. A small subscribable camera-choice store lets `SeanceCamera` and the dropdown update each other within 200 ms. No other code touches the camera.
+
+**Too_Scary_Warning.** `TooScaryWarning` is a one-line `role="status"` note with a labelled Dismiss button, no focus trap and no overlay. `HauntControl` and `SeanceHaunt` show it each time a pick changes the mode to `tooScary`, and not when the mode is only restored from storage. Text: "Loud, sudden sounds. Lower your volume if you use headphones."
+
+**Planner decision table.** `SCARE_AWAY_MS = 5000` goes in `planParts.ts`. `ReturnInput.history`, `rolls.jump` and `demo` are removed, and `qualifying` becomes `awayMs >= 5000`.
+
+| Mode | Away under 5000 ms | Away 5000 ms or more |
+| --- | --- | --- |
+| Gentle | none | none |
+| Classic | none | Jumpscare |
+| Nightmare | none | Jumpscare |
+| Too Scary | none | Jumpscare |
+
+Reduced motion does not change the decision. The Jumpscare renders as a fade of 1000 to 1400 ms and the plan has no shake. The roll for the Jumpscare length (`jumpLen`) stays. The ghost step, evidence and spoiler logic never used the jump roll and are unchanged. False_Calm, Glitch start, ambient fade and `durationMs` did not use the jump roll either, but they depend on whether a Jumpscare is planned, so they now follow the table. The Return controller stops recording a history.
+
+**Close-up, False_Calm and shake.** The full render lasts 700 to 1200 ms in Classic (unchanged), 1200 to 1800 ms in Nightmare and 2200 to 3000 ms in Too Scary. A False_Calm is planned only when the False_Calm plus the close-up fits in 3000 ms, so Too Scary has none. The Glitch rule is unchanged (dropped when it would not end by 3000 ms). Classic uses `ghost-standing.png`. Nightmare and Too Scary use `ghost-face.png`, and Too Scary scales up further than Nightmare (this extends Requirement 15 criteria 9 and 10). The plan gains `shake: { durationMs } | null`, non-null only for a Too Scary Jumpscare with reduced motion off.
+
+**Where the Sting plays.** The jump channel is return-only (Requirement 5 criterion 11, Property 24), so the Sting does not use it. `AudioOut` gains `playSting(spec)`, owned by the gate and allowed while the signal is `away`. It plays a segment of the decoded `jumpscare.m4a` buffer (loaded at book open, Requirement 16 criterion 13) through a gate channel. That channel uses gain rule 5 of the jump channel, widened from "jump channel" to "fast-attack channel": its target is at most the cap minus the other channels' current gains, and other rises are held during its rise. The cap proof above uses only those two facts, so it holds unchanged. A new layer file `sting.ts` (modes Classic, Nightmare, Too Scary; `minLevel` 1) calls `playSting` once in `start`, so the roster's one-start-per-look-away rule plays it once. With sound off, before the unlock, or with no buffer, it plays nothing and shows no error. The Sting segment starts after the Jump_Sound segment (`JUMP_START_S` 0.03 s plus up to 2.5 s) and is at most 1.5 s long, with a fade-out of at least 300 ms. Task 25.4 measures the file and records the offsets in `docs/BUILD_LOG.md`.
+
+**Knock.** `knock.ts` becomes a layer with `minLevel` 1. In `start` it schedules its one buffer on the audio clock at `ctx.currentTime + knockAtMs(mode)` (12000 in Classic, 6000 in Nightmare and Too Scary). `stop` disconnects it, so a reader who returns first hears none. This needs no timer and no engine change.
+
+**Attack rule.** `planFadeIn` takes the mode. Classic ambient layers keep at least 300 ms. Nightmare and Too Scary layers, pulses and the Sting may use at least 20 ms. Reduced motion keeps its current slow floors, so sound still plays. Jump sounds keep their rule.
+
+**Shake.** `ReturnVisualOut.shake(spec)` is gate-owned. Pure `planShake(requestedMs, amplitudePx, reduced)` in `returnRules.ts` returns `null` under reduced motion, and otherwise a duration of at most 300 ms and an amplitude of at most 6 px. The shake is a decaying `transform: translate` on the page root. It changes no opacity, brightness or colour, so it is not a flash.
+
+**Per-mode values.** Gains are fractions of the Volume_Cap that the gate then scales. They are starting values, tuned by ear, and tests assert their order and the cap, not these numbers. The requirements fix the 5000 ms threshold, the knock times, the Sting timing, the shake bounds and the 3000 ms limit.
+
+| | Gentle | Classic | Nightmare | Too Scary |
+| --- | --- | --- | --- | --- |
+| Sting gain, attack | none | 0.5, 20 ms | 0.75, 20 ms | 1.0 (the cap), 20 ms |
+| Sting starts | none | within 1000 ms of `away` | within 1000 ms | within 100 ms |
+| Footsteps gain, level 1 / 2 / 3 | none | 0.20 / 0.30 / 0.40 | 0.30 / 0.45 / 0.60 | 0.45 / 0.65 / 0.85 |
+| Layer attack | none | 300 ms | 100 ms | 50 ms |
+| Knock at | none | 12 s | 6 s | 6 s |
+| Jump_Sound gain | none | current value | at least Classic | 1.0 (the cap) |
+| Close-up length | none | 700 to 1200 ms | 1200 to 1800 ms | 2200 to 3000 ms |
+| Shake | none | none | none | at most 300 ms, at most 6 px |
+
+Gentle keeps only the candle. `whispers.ts` was Gentle-only, so it no longer plays, and the Gentle haunt set is `candle.ts` alone.
+
+**Properties restated for Requirement 20.** None is deleted. Each statement is replaced in place in the Correctness Properties section.
+
+| Property | Old | New |
+| --- | --- | --- |
+| 1 | Three modes resolve | Four modes resolve (`tooScary` valid); unknown gives Classic; old values stay valid |
+| 2 | Classic or Nightmare equal the old output | Classic, Nightmare or Too Scary equal the old output |
+| 8 | Bounds hold; reference model has the forced rule | Bounds hold in the three scary modes; the reference model is the decision table; Too Scary has no False_Calm |
+| 10 | Reduced motion: no Glitch, Jumpscare is a fade | Same, plus no shake, and the Jumpscare decision equals the non-reduced decision |
+| 11 | No Jumpscare below 10000 ms except forced | Jumpscare exactly when the mode is scary and `awayMs >= 5000` |
+| 12 | At most 1 or 2 in any three Qualifying_Returns | The plan is the same whatever was planned before; at most one Jumpscare per plan |
+| 13 | Nightmare scares whenever Classic does | A Classic Jumpscare implies one in Nightmare and Too Scary; close-up ranges are ordered Classic < Nightmare < Too Scary, at most 3000 ms |
+| 16 | Legibility rules for Classic and Nightmare | Same; Too Scary follows the Nightmare curve |
+| 23 | Non-jump rises last 300 ms or more | Classic ambient rises last 300 ms or more; Nightmare and Too Scary rises 20 ms or more; cap and jump rules unchanged |
+| 28 | Scripts in Classic or Nightmare | Scripts in any scary mode; one knock per look-away at the mode's time; Gentle starts no layer |
+| 37 (new) | none | `planShake` is null under reduced motion and otherwise at most 300 ms and 6 px |
+
+Properties 9, 14, 15, 17 to 22, 24 to 27 and 29 to 36 keep their statements. Property 31 holds for the longer close-ups, because a Too Scary Jumpscare that starts at 0 ends at 3000 ms, inside `durationMs`. Property 24 is unchanged because the Sting is not a return feature.
+
+**Coverage floors.** A floor for a feature that no longer exists is replaced by a floor for the new feature, set to at least the value it replaces. No floor is lowered, no remaining floor changes, and no `numRuns` is reduced.
+
+| Test | Removed floor | Replaced by |
+| --- | --- | --- |
+| gd08 | `history:empty` (83), `history:full` (168) | `mode:tooScary` (at least 83), `scare:each-scary-mode` (at least 168) |
+| gd08 | `away:9999`, `away:10000`, `away:10001` (42, 36, 39) | `away:4999`, `away:5000`, `away:5001` (at least 42, 36, 39) |
+| gd11 | `qualifying:blocked-by-history` (37), `qualifying:blocked-by-roll` (35), `nonqualifying:would-scare`, `qualifying:forced`, `away:just-below-10000`, `away:exactly-10000` | `jumpscare:at-exactly-5000`, `none:at-4999`, `scares:classic`, `scares:nightmare`, `scares:tooScary` (each at least the largest removed value) |
+| gd12 | `bind:classic`, `bind:nightmare` | `streak:classic`, `streak:nightmare`, `streak:tooScary` (three scares in a row; same values) |
+| gd13 | `roll:mid`, `mid-only-nightmare`, `roll:low`, `roll:high`, `history:blocks-classic-only`, `history:blocks-both` | `each-mode-scares`, `lengths-ordered`, `tooScary-no-falsecalm`, `away:exactly-5000` (each at least the largest removed value) |
+
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
 ### Property 1: Haunt mode resolution and settings round trip
 
-*For any* stored `rod_haunt_mode` value (missing, one of the three names, or any other string) and any stored `rod_haunt_gentle` value (missing, `'true'`, `'false'`, or any other string), `resolveMode` returns one of the three modes: the saved mode when it is valid, Classic when it is any other string, Gentle when the mode is missing and the legacy flag is `'true'`, and Classic otherwise. *For any* `HauntSettings`, parsing the output of `serializeSettings` returns an equal value.
+*For any* stored `rod_haunt_mode` value (missing, one of `gentle`, `classic`, `nightmare`, `tooScary`, or any other string) and any stored `rod_haunt_gentle` value (missing, `'true'`, `'false'`, or any other string), `resolveMode` returns one of the four modes: the saved mode when it is valid, Classic for any other string, Gentle when the mode is missing and the legacy flag is `'true'`, and Classic otherwise. *For any* `HauntSettings`, parsing the output of `serializeSettings` returns an equal value.
 
-**Validates: Requirements 8.2, 8.7, 8.8, 8.9, 10.5**
+**Validates: Requirements 8.2, 8.7, 8.8, 8.9, 10.5, 20.1, 20.2**
 
 ### Property 2: Level_Logic with modes
 
-*For any* Level_Logic input with `mode` Gentle, the level is at most 1 and there is no companion. *For any* input with `mode` Classic or Nightmare, the output equals the output the previous Level_Logic gave for the same input with `gentle` false.
+*For any* Level_Logic input with `mode` Gentle, the level is at most 1 and there is no companion. *For any* input with `mode` Classic, Nightmare or Too Scary, the output equals the output the previous Level_Logic gave for the same input with `gentle` false.
 
 **Validates: Requirements 8.12**
 
@@ -920,9 +1002,9 @@ These edits are made to `.kiro/specs/haunt-feature/` in the task list, not in th
 
 ### Property 8: Return plan bounds and determinism
 
-*For any* planner input with `mode` Classic or Nightmare, `0 < durationMs <= 3000`, `ambientFadeMs` is from 50 to 800, every span ends at or before `durationMs`, `falseCalmMs` is `null` or from 300 to 800, a plan with a Jumpscare has `falseCalmMs ?? 0` plus the Jumpscare length at most `durationMs`, a Glitch has a length from 100 to below 1000 ms with 1 to 3 flickers, starts at 0 when there is no Jumpscare and at or after the Jumpscare's end when there is one, and ends at or before `durationMs` (it is absent when it would not fit), and an Evidence_Message lasts at most 1500 ms. *For any* input, calling `planReturn` twice gives deeply equal results and does not change the input.
+*For any* planner input with `mode` Classic, Nightmare or Too Scary, `0 < durationMs <= 3000`, `ambientFadeMs` is from 50 to 800, every span ends at or before `durationMs`, `falseCalmMs` is `null` or from 300 to 800 (and `null` in Too Scary), a plan with a Jumpscare has `falseCalmMs ?? 0` plus the Jumpscare length at most `durationMs`, a Glitch has a length from 100 to below 1000 ms with 1 to 3 flickers, starts at 0 when there is no Jumpscare and at or after the Jumpscare's end when there is one, and ends at or before `durationMs` (it is absent when it would not fit), and an Evidence_Message lasts at most 1500 ms. The reference model is the decision table of Requirement 20 with the per-mode close-up ranges and has no forced rule. *For any* input, calling `planReturn` twice gives deeply equal results and does not change the input.
 
-**Validates: Requirements 3.2, 3.3, 4.6, 5.8, 6.1, 6.2, 6.3, 11.2, 11.4, 11.9, 11.16**
+**Validates: Requirements 3.2, 3.3, 4.6, 5.8, 6.1, 6.2, 6.3, 11.2, 11.4, 11.9, 11.16, 20.3, 20.14**
 
 ### Property 9: Gentle plans are empty
 
@@ -932,27 +1014,27 @@ These edits are made to `.kiro/specs/haunt-feature/` in the task list, not in th
 
 ### Property 10: Reduced motion plans have no Glitch and no close-up
 
-*For any* planner input with `reducedMotion` true and `mode` Classic or Nightmare, the plan has no Glitch, has a `fade` of at least 500 ms, and any Jumpscare has `render: 'fade'` with a length of at least 1000 ms.
+*For any* planner input with `reducedMotion` true and `mode` Classic, Nightmare or Too Scary, the plan has no Glitch, has a `fade` of at least 500 ms, has no shake, and any Jumpscare has `render: 'fade'` with a length of at least 1000 ms. The Jumpscare is present exactly when it is present for the same input with `reducedMotion` false.
 
-**Validates: Requirements 3.10, 5.12, 6.7, 9.10, 11.16**
+**Validates: Requirements 3.10, 5.12, 6.7, 9.10, 11.16, 20.4, 20.15**
 
-### Property 11: A Jumpscare needs a Qualifying_Return
+### Property 11: A Jumpscare appears exactly at the Scare_Threshold
 
-*For any* planner input with `awayMs` below 10000, the plan has no Jumpscare, and `qualifying` is false.
+*For any* planner input, the plan has a Jumpscare if and only if `mode` is Classic, Nightmare or Too Scary and `awayMs` is at least 5000, whatever the rolls and `reducedMotion`. In particular `awayMs` 4999 gives none and 5000 gives one in each scary mode, and Gentle gives none.
 
-**Validates: Requirements 5.1, 11.6**
+**Validates: Requirements 5.2, 20.3, 20.13**
 
-### Property 12: Jumpscare frequency over any three Qualifying_Returns
+### Property 12: The Jumpscare decision has no memory
 
-*For any* sequence of Qualifying_Returns (each with its own `awayMs` of at least 10000 and its own rolls) planned in order, with each outcome fed back into the next input's `history`, any three consecutive outcomes in Classic contain at most 1 Jumpscare, and in Nightmare at most 2. Every plan holds at most one Jumpscare.
+*For any* sequence of returns planned in order, each plan equals the plan for the same input planned alone, so no earlier outcome changes a later Jumpscare decision, and every plan holds at most one Jumpscare. Three Too Scary returns of 5000 ms or more in a row give three Jumpscares.
 
-**Validates: Requirements 5.4, 5.5, 5.6, 11.7, 11.8, 11.9**
+**Validates: Requirements 5.4, 11.9, 20.3**
 
-### Property 13: Nightmare is more likely to scare than Classic
+### Property 13: Scarier modes are never less scary
 
-*For any* rolls, with an empty history and a Qualifying_Return, if the Classic plan has a Jumpscare then the Nightmare plan has one. A roll between 0.35 and 0.6 gives a Jumpscare in Nightmare only.
+*For any* rolls and any `awayMs` of 5000 or more, if the Classic plan has a Jumpscare then the Nightmare and Too Scary plans have one. *For any* same `jumpLen` roll, the close-up length in Classic is less than in Nightmare, which is less than in Too Scary, and the Too Scary length is at most 3000 ms.
 
-**Validates: Requirements 5.7**
+**Validates: Requirements 20.3, 20.14**
 
 ### Property 14: Evidence patch round trip and preservation
 
@@ -968,9 +1050,9 @@ These edits are made to `.kiro/specs/haunt-feature/` in the task list, not in th
 
 ### Property 16: Legibility is bounded and non-decreasing, and Classic never reveals
 
-*For any* mode and any `awayMs`, legibility is from 0 to 1. *For any* `a <= b`, legibility at `a` is at most legibility at `b`. In Classic it is below 0.7 for every `awayMs`. In Nightmare it is exactly 1 when `awayMs >= 60000` and below 1 when `awayMs < 60000`.
+*For any* mode and any `awayMs`, legibility is from 0 to 1. *For any* `a <= b`, legibility at `a` is at most legibility at `b`. In Classic it is below 0.7 for every `awayMs`. In Nightmare and Too Scary it is exactly 1 when `awayMs >= 60000` and below 1 when `awayMs < 60000`.
 
-**Validates: Requirements 7.5, 7.6, 7.7, 11.13, 11.14**
+**Validates: Requirements 7.5, 7.6, 7.7, 11.13, 11.14, 20.18**
 
 ### Property 17: Blur never shrinks as legibility drops
 
@@ -1010,9 +1092,9 @@ These edits are made to `.kiro/specs/haunt-feature/` in the task list, not in th
 
 ### Property 23: Combined gain stays at or below the cap with spatial layers and a jump channel
 
-*For any* script of port opens (normal, spatial-panner chains and jump channels), gain requests, cap changes, sound toggles, reduced-motion toggles, return-moment begin and end, and time steps, run against the real gate with the fake AudioContext: the combined gain at every sampled instant is at most the highest cap in force in the previous 50 ms; every rise on a non-jump channel lasts at least 300 ms (at least 1000 ms under reduced motion); every rise on a jump channel lasts at least 20 ms (at least 300 ms under reduced motion); a jump channel's target never exceeds the cap minus the other channels' current gains; every channel reaches 0 within 800 ms of a fade-out; and a fade-out never starts with an upward step.
+*For any* script of port opens (normal, spatial-panner chains and jump channels), gain requests, cap changes, sound toggles, reduced-motion toggles, return-moment begin and end, and time steps, run against the real gate with the fake AudioContext: the combined gain at every sampled instant is at most the highest cap in force in the previous 50 ms; every rise on a Classic ambient channel lasts at least 300 ms, and every rise on a Nightmare or Too Scary channel at least 20 ms (at least 1000 ms for non-jump channels under reduced motion in every mode); every rise on a jump or Sting channel lasts at least 20 ms (at least 300 ms under reduced motion); a jump or Sting channel's target never exceeds the cap minus the other channels' current gains; every channel reaches 0 within 800 ms of a fade-out; and a fade-out never starts with an upward step.
 
-**Validates: Requirements 1.7, 1.8, 1.12, 1.16, 5.10, 9.4, 9.5, 9.6, 9.7, 13.7**
+**Validates: Requirements 1.7, 1.8, 1.12, 1.16, 5.10, 9.4, 9.5, 9.6, 9.7, 13.7, 20.8, 20.17**
 
 ### Property 24: Return-only features exist only inside a Return_Moment
 
@@ -1040,20 +1122,21 @@ These edits are made to `.kiro/specs/haunt-feature/` in the task list, not in th
 
 ### Property 28: The engine runs ghosts and returns inside their rules
 
-*For any* script of attention signals, clock steps, timer firings, mode changes, chapter changes, reduced-motion toggles and arming, run against the real engine with fake lead haunts, fake layers (some with `minLevel` 3 and some limited to Classic and Nightmare), fake return effects, a fake gate and a fake scheduler:
+*For any* script of attention signals, clock steps, timer firings, mode changes, chapter changes, reduced-motion toggles and arming, run against the real engine with fake lead haunts, fake layers (some with `minLevel` 3 and some limited to the scary modes), fake return effects, a fake gate and a fake scheduler:
 
 - While not armed, nothing runs and no Return_Moment begins.
 - Layers run only while the signal is `away`, only in modes they allow, only at or above their `minLevel`, and a layer with `minLevel` 3 is started at most once per look-away.
-- Return effects begin only inside a Return_Moment that began at a `present` that followed an `away`, in Classic or Nightmare, at the same clock time as that `present`.
+- Return effects begin only inside a Return_Moment that began at a `present` that followed an `away`, in Classic, Nightmare or Too Scary, at the same clock time as that `present`.
 - A Return_Moment begins at most once per `present`, and every effect `begin` has exactly one `end`, no later than 3000 ms after the Return_Moment began.
 - 3000 ms after a Return_Moment began, no effect runs, the evidence host is cleared and the gate is out of its return state.
 - A new `away` during a Return_Moment ends it in the same synchronous call.
 - In Gentle, no layer that excludes Gentle runs, no Return_Moment begins, and 800 ms after a switch to Gentle nothing excluded by Gentle still runs.
-- A mode change to Classic or Nightmare during a Return_Moment does not end it early.
+- A mode change to a scary mode during a Return_Moment does not end it early.
 - The ghost step passed to a start equals the number of earlier look-aways in the current chapter, capped at 4.
+- The knock source is scheduled once per look-away, at 12000 ms in Classic and 6000 ms in Nightmare and Too Scary, and the Sting layer starts once per look-away in a scary mode; Gentle starts neither.
 - After `engine.stop()` nothing runs, no timer is pending and the subscriptions are removed.
 
-**Validates: Requirements 1.3, 1.14, 2.4, 2.13, 3.1, 3.5, 3.6, 3.7, 3.9, 3.11, 4.7, 5.3, 8.10, 9.8, 9.9, 9.13**
+**Validates: Requirements 1.3, 1.14, 2.4, 2.13, 3.1, 3.5, 3.6, 3.7, 3.9, 3.11, 4.7, 5.3, 8.10, 9.8, 9.9, 9.13, 20.10, 20.11, 20.12**
 
 ### Property 29: The asset allowlist accepts only exact names
 
@@ -1102,6 +1185,12 @@ These edits are made to `.kiro/specs/haunt-feature/` in the task list, not in th
 *For any* boolean, saving it as the Rim_Glow setting and reading the setting back returns the same boolean; *for any* stored value other than `'true'` or `'false'`, reading the setting returns `true`.
 
 **Validates: Requirements 15.16, 11.23**
+
+### Property 37: The shake plan stays inside its bounds
+
+*For any* requested duration and amplitude (including negative, non-finite and very large values) and any `reduced` flag, `planShake` returns `null` when `reduced` is true, and otherwise a duration of at most 300 ms and an amplitude of at most 6 px, both finite and not negative.
+
+**Validates: Requirements 20.15**
 
 ## Error Handling
 

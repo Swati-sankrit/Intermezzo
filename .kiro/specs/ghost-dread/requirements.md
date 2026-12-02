@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Ghost-dread makes looking away frightening, so readers stay with the page. While the reader is away, a Ghost appears and stands closer with each look-away in the chapter, and positioned 3D sound moves around the listener. When the reader returns, a Return_Moment of at most 3 seconds plays: the room calms, the Ghost lingers and fades, a Glitch may tear the page, evidence of the haunting may appear, and after a long absence a Jumpscare may occur. After a very long absence, the Spoiler_Threat shows a blurred sentence from the final chapter of the book. Three Haunt_Modes (Gentle, Classic, Nightmare) control how strong all of this is. Optionally, the Ghost's messages mention names from the book.
+Ghost-dread makes looking away frightening, so readers stay with the page. While the reader is away, a Ghost appears and stands closer with each look-away in the chapter, and positioned 3D sound moves around the listener. When the reader returns, a Return_Moment of at most 3 seconds plays: the room calms, the Ghost lingers and fades, a Glitch may tear the page, evidence of the haunting may appear, and after a long absence a Jumpscare may occur. After a very long absence, the Spoiler_Threat shows a blurred sentence from the final chapter of the book. Four Haunt_Modes (Gentle, Classic, Nightmare, Too Scary) control how strong all of this is. Requirement 20 makes the Jumpscare and the away sounds deterministic and adds Too Scary; where it conflicts with an older criterion, Requirement 20 wins. Optionally, the Ghost's messages mention names from the book.
 
 Every effect passes through the existing Safety_Gate and haunt engine from the haunt-feature spec. The decisions about when each effect may happen are pure functions with no DOM, audio, timer or camera access, so they can be property-tested. The Ghost and Jumpscare art is drawn in code (SVG, canvas, CSS filters), with no image files. The shadow haunt of the haunt-feature spec is not built; the Ghost replaces it.
 
@@ -11,8 +11,8 @@ Assumptions:
 - Ghost figures, Glitch and Jumpscares are allowed only in Classic and Nightmare, as the haunt-safety rules state. In Gentle, the haunt-feature level 1 behaviour (the candle dim) is the only effect.
 - A Look_Away starts when the Attention_Signal becomes `away` and ends when it becomes `present`. The Away_Duration is the time between the two.
 - The escalation levels and thresholds (level 1 at 0 s, level 2 at 5 s, level 3 at 12 s) stay as in haunt-feature. "High levels" means level 3.
-- Qualifying_Return means a return after an Away_Duration of at least 10 seconds in Classic or Nightmare.
-- Jumpscare frequency is bounded over any three consecutive Qualifying_Returns: at most 1 Jumpscare in Classic and at most 2 in Nightmare. Within the bound, a random roll decides each Jumpscare.
+- Qualifying_Return means a return after an Away_Duration of at least 10 seconds in Classic or Nightmare. [Superseded for the Jumpscare by Requirement 20: the Scare_Threshold is 5000 ms.]
+- [SUPERSEDED by Requirement 20] Jumpscare frequency is bounded over any three consecutive Qualifying_Returns: at most 1 Jumpscare in Classic and at most 2 in Nightmare. Within the bound, a random roll decides each Jumpscare.
 - Ghost_Distance has 5 steps, from step 0 (farthest) to step 4 (closest). Each Look_Away in the same chapter moves the Ghost one step closer, up to step 4. The first Look_Away of a chapter starts at step 0.
 - The Breach_Time is 20 seconds. The Reveal_Time is 60 seconds. Both are constants in this spec, with no control to change them.
 - The Spoiler_Threat card has no Ghost figure. The Ghost figure holds the card only during the Return_Moment, and the card stays after the Return_Moment ends until the reader dismisses it or 10 seconds pass, but only when the free space beside the Reading_Column is at least 160 px wide. In that case, after the Return_Moment, the card sits beside the Reading_Column and never covers the active paragraph. When the free space is under 160 px wide, the card is shown only during the Return_Moment, may cover the text then like other Return_Moment effects, and is hidden when the Return_Moment ends. In both cases the reader can dismiss the card at any time (button or Escape key), including while the Ghost holds it. This needs a small amendment to the "ghost lingers at most 3 seconds" rule, which applies to the Ghost figure only. `.kiro/steering/haunt-safety.md` contains notes for this card placement and dismissal rule and for the pulse rule below.
@@ -28,7 +28,11 @@ Assumptions:
 - **Restricted_Audio_Context**: The wrapper audio context that a haunt receives from the Safety_Gate. It has no `destination` and no raw `AudioContext`.
 - **Attention_Signal**: The value `present` or `away`, with a timestamp, emitted through `subscribeSignal`.
 - **Haunt_Level**: An integer from 0 to 3 chosen by the Haunt_Engine.
-- **Haunt_Mode**: One of Gentle, Classic or Nightmare. Classic is the default.
+- **Haunt_Mode**: One of Gentle, Classic, Nightmare or Too_Scary (stored values `gentle`, `classic`, `nightmare`, `tooScary`). Classic is the default.
+- **Too_Scary**: The fourth Haunt_Mode: loudest and longest scares, at the Volume_Cap (Requirement 20).
+- **Sting**: A short section of `public/sounds/jumpscare.m4a`, distinct from the Jump_Sound section, played when a Look_Away starts (Requirement 20). It is not a Jump_Sound.
+- **Too_Scary_Warning**: The one-line, non-blocking, dismissible message shown when the reader picks Too_Scary.
+- **Scare_Threshold**: An Away_Duration of 5000 ms. A return at or above it plans the Jumpscare in Classic, Nightmare and Too_Scary.
 - **Gentle**: The Haunt_Mode that limits haunts to Haunt_Level 1, with no Ghost, no Glitch, no Jumpscare and no Spoiler_Threat.
 - **Classic**: The default Haunt_Mode, with a Ghost, Glitch, Jumpscares at the Classic frequency, and a Spoiler_Threat that never becomes fully legible.
 - **Nightmare**: The Haunt_Mode with a Ghost, Glitch, more frequent Jumpscares, and a Spoiler_Threat that a very long absence can reveal.
@@ -58,7 +62,9 @@ Assumptions:
 - **Reduced_Motion**: The browser preference `prefers-reduced-motion: reduce`.
 - **Volume_Cap**: The user's maximum output volume, between 0 and 1, enforced in the Safety_Gate.
 - **Safety_Notice**: The notice shown before the first reading session.
-- **Haunt_Control**: The control in the top bar for the Sound_Setting and the Haunt_Mode.
+- **Haunt_Control**: The two labelled native `<select>` dropdowns in the reader top bar: "Haunt" (Gentle, Classic, Nightmare, Too Scary) and "Camera" (On, Off).
+- **Seance_Tab**: The settings tab "The Séance" (`src/ui/shell/SeanceTab.tsx`), which holds a second Haunt_Mode control, the Sound_Setting control and the Volume_Cap slider.
+- **Nightmare_Look_Away**: [Superseded by Requirement 20] A Look_Away of at least 12000 ms.
 - **Taunt_Builder**: The pure functions that pick Name_Candidates and fill Taunt_Templates.
 - **Name_Candidate**: A capitalised word in the text read so far that is not the first word of a sentence and is not in the common-word list.
 - **Taunt_Template**: An original sentence with a `{name}` slot, or a Name_Free_Template without a slot.
@@ -78,6 +84,7 @@ Assumptions:
 - **Event_Headroom**: The minimum gap, in decibels, between an Event_Sound's peak level and the combined level of all Continuous_Layers playing at the same instant.
 - **Demo_Mode**: The switch that is on when the page URL has the query parameter `demo=1`. It is the same switch as the Demo_Mode of haunted-shell (Requirement 18, `isDemoMode` in `src/ui/shell/ghostPlacement.ts`).
 - **Demo_Look_Away**: A Look_Away of at least 8000 ms.
+- **Forced_Jumpscare**: [Superseded by Requirement 20: every Jumpscare is now decided by the Scare_Threshold.] A Jumpscare planned by Requirement 18 (Demo_Mode, Demo_Look_Away, Classic or Nightmare, Reduced_Motion off) or Requirement 19 (Nightmare, Look_Away of at least 12000 ms, Reduced_Motion off). It ignores the history limit and the jump roll, and is still recorded in the history for later returns.
 
 ## Requirements
 
@@ -167,13 +174,13 @@ Assumptions:
 
 #### Acceptance Criteria
 
-1. IF a Return_Moment is not a Qualifying_Return, THEN THE Return_Planner SHALL plan no Jumpscare for that Return_Moment.
+1. [SUPERSEDED by 20.3] IF a Return_Moment is not a Qualifying_Return, THEN THE Return_Planner SHALL plan no Jumpscare for that Return_Moment.
 2. IF the Haunt_Mode is Gentle, THEN THE Return_Planner SHALL plan no Jumpscare.
 3. IF the Attention_Signal is `present` and no Look_Away has ended within the current Return_Moment, THEN THE Haunt_Engine SHALL start no Jumpscare.
 4. THE Return_Planner SHALL plan at most one Jumpscare per Return_Moment.
-5. WHERE the Haunt_Mode is Classic, THE Return_Planner SHALL plan at most 1 Jumpscare in any 3 consecutive Qualifying_Returns.
-6. WHERE the Haunt_Mode is Nightmare, THE Return_Planner SHALL plan at most 2 Jumpscares in any 3 consecutive Qualifying_Returns.
-7. WHERE the Haunt_Mode is Nightmare, THE Return_Planner SHALL use a Jumpscare probability per Qualifying_Return that is strictly higher than the Classic probability, while both stay within the limits in criteria 5 and 6.
+5. [SUPERSEDED by 20.3] WHERE the Haunt_Mode is Classic, THE Return_Planner SHALL plan at most 1 Jumpscare in any 3 consecutive Qualifying_Returns, except Forced_Jumpscares (Requirements 18 and 19).
+6. [SUPERSEDED by 20.3] WHERE the Haunt_Mode is Nightmare, THE Return_Planner SHALL plan at most 2 Jumpscares in any 3 consecutive Qualifying_Returns, except Forced_Jumpscares (Requirements 18 and 19).
+7. [SUPERSEDED by 20.3] WHERE the Haunt_Mode is Nightmare, THE Return_Planner SHALL use a Jumpscare probability per Qualifying_Return that is strictly higher than the Classic probability, while both stay within the limits in criteria 5 and 6.
 8. WHEN the Return_Planner plans a Jumpscare, THE Return_Planner MAY plan a False_Calm of 0.3 to 0.8 seconds before the Jumpscare, and the False_Calm duration plus the Jumpscare duration SHALL NOT exceed the 3000 ms Return_Moment, and the Glitch of requirement 6 criterion 1 starts only after the Jumpscare ends.
 9. WHEN the Jumpscare starts, THE Ghost_Figure_Layer SHALL draw a sudden Ghost close-up drawn in code (SVG, canvas or CSS filters) that contains no full-screen saturated red fill.
 10. WHEN the Jumpscare starts, THE Safety_Gate SHALL play the Jump_Sound through a jump-sound channel with an attack of at least 20 ms and a peak gain at or below the Volume_Cap.
@@ -232,18 +239,23 @@ Assumptions:
 
 #### Acceptance Criteria
 
-1. THE Haunt_Engine SHALL offer exactly three Haunt_Modes: Gentle, Classic and Nightmare.
+1. THE Haunt_Engine SHALL offer exactly four Haunt_Modes: Gentle, Classic, Nightmare and Too_Scary (amended by Requirement 20). The Safety_Notice (criterion 3, Requirement 10 criterion 4) still lists the first three.
 2. IF no valid saved Haunt_Mode exists, THEN THE Haunt_Engine SHALL use Classic.
 3. WHEN the Safety_Notice is shown, THE Safety_Notice SHALL list the three Haunt_Modes, each with a description of at most 120 characters, and SHALL preselect Classic.
-4. THE Haunt_Control SHALL replace the gentle-mode toggle with a three-way Haunt_Mode choice in the top bar, and the reader SHALL be able to change the choice at any time, including during a Look_Away, a Return_Moment or a Spoiler_Threat.
+4. THE Haunt_Control SHALL replace the radio control in the reader top bar with two compact, labelled native `<select>` dropdowns, "Haunt" (Gentle, Classic, Nightmare, Too Scary) and "Camera" (On, Off), and the reader SHALL be able to change either at any time, including during a Look_Away, a Return_Moment or a Spoiler_Threat.
 5. WHEN the reader changes the Haunt_Mode, THE Haunt_Engine SHALL apply the new Haunt_Mode within 200 ms and save it locally.
 6. WHEN the reading view opens, THE Haunt_Engine SHALL restore the saved Haunt_Mode before the first haunt can start.
 7. IF a saved gentle setting is "on" and no saved Haunt_Mode exists, THEN THE settings store SHALL set the Haunt_Mode to Gentle.
 8. IF a saved gentle setting is "off" and no saved Haunt_Mode exists, THEN THE settings store SHALL set the Haunt_Mode to Classic.
-9. IF the saved Haunt_Mode is unreadable or not one of "Gentle", "Classic" or "Nightmare", THEN THE settings store SHALL use Classic and SHALL leave the reading view usable without showing an error.
+9. IF the saved Haunt_Mode is unreadable or not one of `gentle`, `classic`, `nightmare` or `tooScary`, THEN THE settings store SHALL use Classic and SHALL leave the reading view usable without showing an error.
 10. WHEN the Haunt_Mode changes to Gentle while a Look_Away, a Return_Moment or a Spoiler_Threat is running, THE Haunt_Engine SHALL fade out the Ghost, every Spatial_Sound layer and every Glitch, and stop any Jumpscare, within 800 ms.
-11. THE Haunt_Control SHALL expose a text label and the current selection to screen readers, work with the keyboard alone, and show a visible focus ring.
+11. THE Haunt_Control SHALL expose a text label and the current selection of each dropdown to screen readers, work with the keyboard alone, and show a visible focus ring in `--accent` on each dropdown.
 12. THE Level_Logic SHALL take the Haunt_Mode in place of the gentle flag, and WHILE the Haunt_Mode is Gentle, THE Level_Logic SHALL return a Haunt_Level of at most 1 and no companion haunt.
+13. THE "Haunt" dropdown and the Haunt_Mode control in the Seance_Tab SHALL read and write the same settings store entry, so that both always show the same Haunt_Mode, and a change made in one SHALL show in the other within 200 ms.
+14. THE Seance_Tab SHALL show a labelled, keyboard-accessible Sound_Setting on/off control next to the Volume_Cap slider, using the same storage key (`rod_haunt_sound`) and the same default (on) as before, so that a stored "off" can always be reversed from the interface.
+15. WHEN the reader chooses "On" in the "Camera" dropdown, THE Haunt_Control SHALL save the choice with `saveChoice` (`attention/storage`) as `camera` and SHALL start the camera only through the attention module, after the existing plain-words explanation, with the camera indicator visible while the camera is on.
+16. WHEN the reader chooses "Off" in the "Camera" dropdown, THE Haunt_Control SHALL save `no-camera` with `saveChoice`, stop the camera through the attention module, and the app SHALL fall back to tab-switch and idle detection.
+17. THE "Camera" dropdown and the Seance_Tab camera control SHALL show the same saved choice, and a change in one SHALL show in the other within 200 ms.
 
 ### Requirement 9: Safety rules for every effect
 
@@ -293,9 +305,9 @@ Assumptions:
 3. THE Return_Planner SHALL use no DOM, no audio, no camera, no timer and no global clock.
 4. FOR ALL inputs, THE Return_Planner SHALL return a Return_Moment duration between 0 and 3000 ms inclusive.
 5. FOR ALL inputs with the Haunt_Mode Gentle, THE Return_Planner SHALL return no Jumpscare, no Glitch, no Evidence_Message and no Spoiler_Threat.
-6. FOR ALL inputs, THE Return_Planner SHALL return no Jumpscare when the Away_Duration is below 10 seconds.
-7. FOR ALL sequences of Qualifying_Returns in Classic, THE Return_Planner SHALL return at most 1 Jumpscare in any three consecutive returns.
-8. FOR ALL sequences of Qualifying_Returns in Nightmare, THE Return_Planner SHALL return at most 2 Jumpscares in any three consecutive returns.
+6. [SUPERSEDED by 20.3] FOR ALL inputs, THE Return_Planner SHALL return no Jumpscare when the Away_Duration is below 10 seconds.
+7. [SUPERSEDED by 20.3] FOR ALL sequences of Qualifying_Returns in Classic, THE Return_Planner SHALL return at most 1 Jumpscare in any three consecutive returns.
+8. [SUPERSEDED by 20.3] FOR ALL sequences of Qualifying_Returns in Nightmare, THE Return_Planner SHALL return at most 2 Jumpscares in any three consecutive returns.
 9. FOR ALL inputs, THE Return_Planner SHALL return at most one Jumpscare per Return_Moment, and a False_Calm that is either none or between 300 and 800 ms inclusive.
 10. FOR ALL paragraphs and Evidence_Messages, replacing the words and then restoring SHALL produce text equal to the original paragraph, character for character (round-trip property).
 11. FOR ALL inputs that include a Spoiler_Threat, THE Return_Planner SHALL choose a Spoiler_Threat sentence that appears in the Final_Chapter sentences and not in any other chapter.
@@ -417,7 +429,7 @@ Assumptions:
 #### Acceptance Criteria
 
 1. WHILE the Haunt_Mode is Classic or Nightmare, THE Haunt_Engine SHALL play no Continuous_Layer of whispers.
-2. WHERE the Haunt_Mode is Gentle, THE Haunt_Engine SHALL play the whisper layer exactly as it already plays before this amendment.
+2. [SUPERSEDED by 20.12] WHERE the Haunt_Mode is Gentle, THE Haunt_Engine SHALL play the whisper layer exactly as it already plays before this amendment.
 3. [SUPERSEDED by 17.8 to 17.10] WHILE the Breathing_Layer plays, THE Breathing_Layer SHALL play separate breath pulses with silence between them, and SHALL NOT play as a Continuous_Layer.
 4. [SUPERSEDED by 17.8 to 17.10] WHILE the Haunt_Level is 2 or higher AND the Haunt_Mode is Classic or Nightmare, THE Haunt_Engine MAY play a low drone Continuous_Layer at a gain lower than every Event_Sound's layer target.
 5. [SUPERSEDED by 17.8 to 17.10] FOR EVERY Event_Sound, WHILE that Event_Sound plays at the same instant as one or more Continuous_Layers, THE Haunt_Engine SHALL keep the Event_Sound's peak level at least 6 dB above the combined level of the Continuous_Layers at that instant, while the Event_Sound's level stays at or below the Volume_Cap.
@@ -426,8 +438,11 @@ Assumptions:
 8. THE Haunt_Engine SHALL play no continuous synthesized drone and no continuous whisper bed in Classic or Nightmare.
 9. THE Haunt_Engine SHALL remove the continuous synthesized breathing loop in Classic and Nightmare, because its band-passed noise loop is dense and runs without gaps.
 10. WHILE the Haunt_Mode is Classic or Nightmare, THE Haunt_Engine SHALL keep only the synthesized footsteps layer (a sparse, positioned step pulse train) and the synthesized knock (one event at Haunt_Level 3), and SHALL leave the Gentle whisper layer unchanged in Gentle.
+11. WHILE the reader is away at Haunt_Level 2 or more AND the Haunt_Mode is Classic or Nightmare AND the Audio_Unlock has occurred AND the Sound_Setting is on AND the Volume_Cap is above 0, THE Haunt_Engine SHALL play at least one audible layer (footsteps from Haunt_Level 2, the knock at Haunt_Level 3), at a level at or below the Volume_Cap, faded in over at least 300 ms, and SHALL play no layer before the first click.
 
 ### Requirement 18: Demo jumpscare for filming
+
+For the Return_Planner, criteria 1 to 3 are now covered by the Scare_Threshold of Requirement 20 (every return of at least 5000 ms plans the Jumpscare, so Demo_Mode adds nothing to the plan). The `?demo=1` switch stays for the lurking ghost (haunted-shell).
 
 **User Story:** As a developer filming the app, I want every return after a short look-away to show the Jumpscare when I add `?demo=1`, so that I can capture it on demand.
 
@@ -438,3 +453,46 @@ Assumptions:
 3. IF the Haunt_Mode is Gentle OR Reduced_Motion is on, THEN THE Return_Planner SHALL plan no Jumpscare close-up, with Demo_Mode on or off.
 4. WHERE Demo_Mode is on, THE Haunt_Engine SHALL keep every other rule unchanged, including the Return_Moment limit of 3000 ms, the Volume_Cap, the Jump_Sound attack of at least 20 ms, and the Audio_Unlock before the first click.
 5. THE Haunt_Engine SHALL read Demo_Mode only from the `demo=1` URL parameter and SHALL NOT store it.
+
+### Requirement 19: Nightmare return
+
+[SUPERSEDED by Requirement 20. The 12 s Nightmare rule is replaced by the Scare_Threshold of 5000 ms in every scary mode. The criteria below stay for history only.]
+
+**User Story:** As a reader who chose Nightmare, I want a long absence to always end with the Jumpscare, so that drifting for long has a certain cost.
+
+#### Acceptance Criteria
+
+1. WHERE the Haunt_Mode is Nightmare AND Reduced_Motion is off, WHEN a Return_Moment follows a Nightmare_Look_Away, THE Return_Planner SHALL include the Jumpscare and its Jump_Sound in the plan, whatever the roll values and the history of earlier Jumpscares.
+2. WHERE the Haunt_Mode is Nightmare AND the Look_Away is under 12000 ms, THE Return_Planner SHALL plan the Jumpscare by the odds of requirements 5.1 and 5.4 to 5.7.
+3. WHERE the Haunt_Mode is Classic, THE Return_Planner SHALL plan the Jumpscare by the odds of requirements 5.1 and 5.4 to 5.7, whatever the length of the Look_Away.
+4. IF the Haunt_Mode is Gentle OR Reduced_Motion is on, THEN THE Return_Planner SHALL plan no Jumpscare close-up.
+5. WHERE Demo_Mode is on, THE Return_Planner SHALL keep the rule of requirement 18 (Jumpscare from 8000 ms in Classic and Nightmare) in addition to criterion 1.
+6. THE Haunt_Engine SHALL keep every other rule unchanged for the forced Jumpscare, including the Return_Moment limit of 3000 ms, the Volume_Cap, the Jump_Sound attack of at least 20 ms and the Audio_Unlock before the first click.
+
+### Requirement 20: Deterministic scares and Too Scary
+
+**User Story:** As a reader who wants a reliable scare, I want every look-away to be answered the same way in each mode, so that I know what drifting costs.
+
+#### Acceptance Criteria
+
+1. THE settings store SHALL accept the stored Haunt_Mode value `tooScary` in addition to the existing values, and every value stored before this requirement SHALL stay valid.
+2. IF the stored Haunt_Mode is not one of `gentle`, `classic`, `nightmare` or `tooScary`, THEN THE settings store SHALL use Classic.
+3. THE Return_Planner SHALL plan the Jumpscare if and only if the Haunt_Mode is Classic, Nightmare or Too_Scary and the Away_Duration is at least 5000 ms, and SHALL take no history and no jump roll as input, so the decision is the same for any rolls, history, Demo_Mode and Reduced_Motion.
+4. WHILE Reduced_Motion is on, THE Haunt_Engine SHALL keep the Jumpscare decision of criterion 3, play the Jump_Sound and the Sting, render the close-up as a fade of at least 1000 ms, and apply no shake.
+5. THE Safety_Gate SHALL use a default Volume_Cap of 0.8 when no valid cap is saved, SHALL keep every saved valid cap unchanged, and the Seance_Tab slider SHALL run from 0 to 100 percent.
+6. WHEN the Look_Away starts in Classic, THE Haunt_Engine SHALL play a Sting within 1000 ms of the `away` signal, through the Safety_Gate, at a gain at or below the Volume_Cap.
+7. WHEN the Look_Away starts in Nightmare, THE Haunt_Engine SHALL play the Sting as in criterion 6 at a higher gain target than Classic and at or below the Volume_Cap.
+8. WHEN the Look_Away starts in Too_Scary, THE Haunt_Engine SHALL play the Sting within 100 ms of the `away` signal, with an attack of at least 20 ms and a peak equal to the Volume_Cap.
+9. THE Sting SHALL be a section of `public/sounds/jumpscare.m4a` that does not overlap the Jump_Sound section, with both offsets chosen by measuring the file, and SHALL play only after the Audio_Unlock while the Sound_Setting is on.
+10. WHILE the reader is away in Classic, Nightmare or Too_Scary, THE Haunt_Engine SHALL build the Footsteps_Layer from the Sting, with a gain target that is higher in Nightmare than in Classic and highest in Too_Scary, each at or below the Volume_Cap.
+11. WHEN the Away_Duration reaches 12000 ms in Classic, or 6000 ms in Nightmare or Too_Scary, THE Haunt_Engine SHALL play exactly one knock in that Look_Away (this replaces the Haunt_Level 3 timing of Requirement 1 criterion 3 and Requirement 17 criterion 11).
+12. WHERE the Haunt_Mode is Gentle, THE Haunt_Engine SHALL dim the candle only, and SHALL play no sound, show no Ghost, no Glitch and no Jumpscare.
+13. WHEN a return follows a Look_Away of at least 5000 ms in Classic, Nightmare or Too_Scary, THE Haunt_Engine SHALL show the Jumpscare (close-up and Jump_Sound), and WHEN the Look_Away is under 5000 ms it SHALL show none.
+14. THE Return_Planner SHALL plan a Jumpscare close-up that is longer in Nightmare than in Classic and longest in Too_Scary, at most 3000 ms, and SHALL plan no False_Calm that would take the False_Calm plus the close-up past 3000 ms.
+15. WHEN a Jumpscare starts in Too_Scary, THE Haunt_Engine SHALL play the Jump_Sound at a peak equal to the Volume_Cap and SHALL shake the page for at most 300 ms with a small amplitude and no change in brightness or opacity, except under Reduced_Motion, where it SHALL not shake.
+16. WHEN the reader picks Too_Scary in the "Haunt" dropdown or in the Seance_Tab, THE Haunt_Control SHALL show the Too_Scary_Warning "Loud, sudden sounds. Lower your volume if you use headphones." as one non-blocking line with a labelled dismiss control, each time the reader picks it.
+17. WHERE the Haunt_Mode is Nightmare or Too_Scary, THE Safety_Gate SHALL allow an attack of at least 20 ms for the Sting, layers and pulses; WHERE the Haunt_Mode is Classic, THE Safety_Gate SHALL keep the fade-in of at least 300 ms for ambient layers (this amends Requirement 1 criterion 8 and Requirement 9 criterion 6).
+18. WHERE a criterion of Requirements 1 to 17 names "Classic or Nightmare", THE Haunt_Engine SHALL apply it to Too_Scary as well, unless this requirement says otherwise.
+19. THE Haunt_Engine SHALL keep the Volume_Cap, the 3-flashes-per-second limit, no full-screen saturated red, the first-click rule, the 3000 ms Return_Moment limit and the rule that a Jump_Sound plays only during a Return_Moment, unchanged in every mode.
+20. THE Return_Planner SHALL keep the ghost step, False_Calm, Glitch, Spoiler_Threat and Evidence_Message logic unchanged; none read the jump roll, and the False_Calm, Glitch start and ambient fade follow the Jumpscare decision of criterion 3.
+21. WHEN the Safety_Notice is shown, THE Safety_Notice SHALL offer Too_Scary as a fourth Haunt_Mode choice beside Gentle, Classic and Nightmare, with Classic still preselected and a description of at most 120 characters, and SHALL show the Too_Scary_Warning text with that choice (it needs no dismiss control there); this amends Requirement 8 criteria 1 and 3 and Requirement 10 criterion 4.

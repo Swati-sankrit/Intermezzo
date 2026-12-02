@@ -2,7 +2,8 @@
 // store, which holds one uploaded book and its saved Position (the library path).
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import fc from 'fast-check';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restoreBook } from '../../reader/bookCodec';
 import { absoluteIndex, calculateProgress, countTotalParagraphs } from '../../reader/progress';
 import { splitIntoParagraphs } from '../../reader/splitter';
@@ -12,14 +13,17 @@ import { BOOK_ID, showLibrary, storeWithBook } from './libraryBook';
 
 const FILE = 'known-book.txt';
 const TITLE = 'A Known Book';
+// Each body paragraph is 40+ words, so every paragraph is its own Reading_Chunk (one click, one paragraph).
+const FILLER = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ');
+const para = (label: string) => `${label} ${FILLER}.`;
 const TEXT = [
   'Chapter 1',
-  'Alpha one.',
-  'Alpha two.',
-  'Alpha three.',
+  para('Alpha one.'),
+  para('Alpha two.'),
+  para('Alpha three.'),
   'Chapter 2',
-  'Beta one.',
-  'Beta two.',
+  para('Beta one.'),
+  para('Beta two.'),
 ].join('\n\n');
 
 function knownBook(): Book {
@@ -75,8 +79,8 @@ describe('ReaderView integration: advancing', () => {
     expect(active()).toHaveTextContent('Alpha three.');
     expect(progress()).toBe(expectedProgress(0, 2, false));
     // Earlier paragraphs stay on the page.
-    expect(screen.getByText('Alpha one.')).toBeInTheDocument();
-    expect(screen.getByText('Alpha two.')).toBeInTheDocument();
+    expect(screen.getByText(/Alpha one\./)).toBeInTheDocument();
+    expect(screen.getByText(/Alpha two\./)).toBeInTheDocument();
   });
 
   it('advances with Enter as well', async () => {
@@ -135,6 +139,16 @@ describe('ReaderView integration: chapters', () => {
   });
 });
 
+describe('ReaderView integration: no chapter title outside the column', () => {
+  it('names the chapter only in a visually hidden heading', async () => {
+    await openKnownBook();
+    const headings = screen.getAllByRole('heading', { name: 'Chapter 1' });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveClass('reader__sr-only');
+    expect(document.querySelector('.reader__chapter')).toBeNull();
+  });
+});
+
 describe('ReaderView integration: restore after reload', () => {
   it('shows the saved paragraph as active with no user action', async () => {
     await openKnownBook({ chapterIndex: 1, paragraphIndex: 1, progress: 50 });
@@ -177,6 +191,51 @@ describe('ReaderView integration: restore after reload', () => {
   });
 });
 
+describe('ReaderView integration: Reading_Chunks', () => {
+  // Chapter 1 paragraphs: three of 15 words (one chunk, paragraphs 0..2) then one of 45 words (chunk at 3).
+  const fifteen = (label: string) => `${label} ${Array.from({ length: 14 }, (_, i) => `w${i}`).join(' ')}.`;
+  const CHUNK_TEXT = [
+    'Chapter 1',
+    fifteen('Merged one.'),
+    fifteen('Merged two.'),
+    fifteen('Merged three.'),
+    para('Solo four.'),
+    'Chapter 2',
+    para('Beta one.'),
+  ].join('\n\n');
+
+  it('opens a merged chunk as separate paragraphs, one click per chunk, saving the first paragraph index', async () => {
+    const store = await storeWithBook(TITLE, CHUNK_TEXT, { chapterIndex: 0, paragraphIndex: 0, progress: 1 });
+    showLibrary(store);
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue reading' }));
+    await screen.findByTestId('active-paragraph');
+    expect(active().querySelectorAll('p')).toHaveLength(3);
+    expect(active()).toHaveTextContent('Merged one.');
+    expect(active()).toHaveTextContent('Merged three.');
+    expect(progress()).toBe(0);
+
+    fireEvent.click(active());
+    expect(active()).toHaveTextContent('Solo four.');
+    expect(screen.getByText(/Merged two\./)).toBeInTheDocument(); // the earlier chunk stays, dimmed
+    expect(progress()).toBe(60); // 3 of 5 story paragraphs before the active chunk
+    await waitFor(async () => expect(await savedPosition(store)).toMatchObject({ chapterIndex: 0, paragraphIndex: 3, progress: 60 }));
+  });
+
+  it('opens the chunk that contains a position saved mid-chunk', async () => {
+    await openKnownBookWith(CHUNK_TEXT, { chapterIndex: 0, paragraphIndex: 2, progress: 40 });
+    expect(active().querySelectorAll('p')).toHaveLength(3);
+    expect(active()).toHaveTextContent('Merged one.');
+  });
+
+  async function openKnownBookWith(text: string, position: Place) {
+    const store = await storeWithBook(TITLE, text, position);
+    showLibrary(store);
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue reading' }));
+    await screen.findByTestId('active-paragraph');
+    return store;
+  }
+});
+
 describe('ReaderView integration: properties', () => {
   // Feature: reader-core, Property 20: UI progress stays in 0..100, never decreases, and matches the formula
   // **Validates: Requirements 5.2, 5.3**
@@ -207,4 +266,68 @@ describe('ReaderView integration: properties', () => {
     // 30 runs each mount the whole shell (about 130 ms per run, 3.6 to 4.3 s in total), so the
     // default 5 s limit leaves too little room when the full suite runs files in parallel.
   }, 30_000);
+});
+
+describe('ReaderView integration: chapter-complete block placement (Requirement 24.14, 24.18, 24.19)', () => {
+  const scrollSpy = vi.fn();
+  beforeEach(() => {
+    scrollSpy.mockClear();
+    Element.prototype.scrollIntoView = scrollSpy;
+  });
+  afterEach(() => {
+    // @ts-expect-error remove the stub so other tests see jsdom's default
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it('puts the block right after the last chunk and never scrolls it into view', async () => {
+    await openKnownBook();
+    fireEvent.click(active());
+    fireEvent.click(active());
+    scrollSpy.mockClear();
+    fireEvent.click(active()); // chapter complete
+
+    const block = screen.getByRole('status');
+    const column = document.querySelector('[data-reading-column]')!;
+    expect(column.nextElementSibling).toBe(block);
+    expect(column.contains(active())).toBe(true);
+    expect(column.className).not.toContain('paragraph-list--complete');
+    expect(scrollSpy.mock.contexts.some((c) => c === block)).toBe(false);
+    expect(scrollSpy).not.toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' });
+  });
+  it('sets overflow hidden on the reader with no scrollbar, and no reader code scrolls the block', () => {
+    const css = readFileSync('src/ui/ReaderView.css', 'utf8');
+    const rule = css.match(/\n\.reader \{([^}]*)\}/)![1];
+    expect(rule).toMatch(/overflow:\s*hidden/);
+    expect(css).toMatch(/\.reader::-webkit-scrollbar\s*\{\s*display:\s*none/);
+    expect(readFileSync('src/ui/ReaderView.tsx', 'utf8')).not.toContain('scrollIntoView');
+    expect(existsSync('src/ui/useChapterEndScroll.ts')).toBe(false);
+    expect(readFileSync('src/ui/ParagraphList.css', 'utf8')).not.toContain('paragraph-list--complete');
+  });
+
+  it('keyboard: Enter on the last chunk moves focus to Next chapter without scrolling', async () => {
+    await openKnownBook();
+    fireEvent.click(active());
+    fireEvent.click(active());
+    active().focus();
+    fireEvent.keyDown(active(), { key: 'Enter' });
+    expect(nextButton()).toHaveFocus();
+  });
+
+  it('leaves focus alone when it was not on the reading surface', async () => {
+    await openKnownBook();
+    fireEvent.click(active());
+    fireEvent.click(active());
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.click(active());
+    expect(nextButton()).not.toHaveFocus();
+  });
+
+  it('shows the finish variant in the same place on the last chapter, with no Next chapter', async () => {
+    await openKnownBook({ chapterIndex: 1, paragraphIndex: 1, progress: 1 });
+    fireEvent.click(active());
+    const block = screen.getByRole('status');
+    expect(document.querySelector('[data-reading-column]')!.nextElementSibling).toBe(block);
+    expect(block).toHaveTextContent('You have reached the end of the book.');
+    expect(nextButton()).toBeNull();
+  });
 });

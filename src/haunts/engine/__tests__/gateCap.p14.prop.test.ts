@@ -24,6 +24,14 @@
  * allowed cap at that time (Req 6.13; see the comment at the check), and that the sum of the target values of all channel gains is <=
  * the cap in force (within 1e-9), which is the literal wording of Property 14.
  *
+ * Task 25.7 (Requirements 9.4, 20.5, 20.12, 20.17, 20.19). Each scenario has a Haunt_Mode (all four). The gate is told
+ * the mode (`setHauntMode`) and every haunt gets it in its `StartInfo`. A non-jump rise lasts at least 300 ms in
+ * Gentle and Classic and at least 20 ms in Nightmare and Too Scary (1000 ms under reduced motion in every mode).
+ * Gentle runs the candle only, as the engine does. The gate gets a stub jump-sound loader that always gives a buffer
+ * as long as the recorded file, so the Sting and the Jumpscare really play (their cap behaviour is the same
+ * assertions as for every other channel; a Sting channel rises in at least 20 ms, 300 ms under reduced motion).
+ * The registry has one lead (the candle), so an ensemble is the lead with every non-empty subset of the layers.
+ *
  * ghost-dread additions (task 6.4). The registry now gives haunts AND return effects (`loadRegistry`; this file
  * used `loadHaunts`, haunts only). The haunts include the layers (footsteps, breathing, knock, ghostFigure),
  * which start with a `StartInfo` as the engine gives them. A Return_Moment is begun through the real Return
@@ -44,14 +52,16 @@ import { describe, expect, it } from 'vitest';
 import { createGate } from '../gate/gate';
 import { parseVolumeCap } from '../gate/plan';
 import { createReducedMotion } from '../gate/reducedMotion';
+import { knockAtMs } from '../ghost/modeProfile';
 import { loadRegistry } from '../registry';
 import { KEYS } from '../settings';
 import type { ReturnEffect } from '../returnTypes';
-import type { AudioOut, Gate, GatePort, Haunt, HauntLevel, StartInfo } from '../types';
+import type { JumpSoundLoader } from '../gate/jumpSoundLoader';
+import type { AudioOut, Gate, GatePort, Haunt, HauntLevel, HauntMode, StartInfo } from '../types';
 import { fadeMsArb } from './arbitraries';
 import { createReturnDriver, retArgsArb, startInfoArb, type RetArgs, type ReturnDriver } from './ghostHarness';
 import {
-  FakeAudioContext, type FakeAudioNode, type FakeAudioState, type FakeGainNode,
+  FakeAudioBuffer, FakeAudioContext, type FakeAudioNode, type FakeAudioState, type FakeGainNode,
   createFakeAudioContextFactory, createFakeMatchMedia, createFakeStorage, createFakeTime,
 } from './fakes';
 
@@ -73,6 +83,15 @@ const CAP_WINDOW_S = 0.05;
 /** Req 6.13: a new cap is applied within 100 ms. */
 const CAP_APPLY_S = 0.1;
 const AUDIBLE = 1e-4;
+/** Time after the knock is due that a scenario must still run for the knock to count as heard (a 500 ms tick). */
+const KNOCK_MARGIN_MS = 1000;
+/** Length of the recorded jump sound file (11.58 s). */
+const JUMP_FILE_S = 11.58;
+/** A loader that always has the decoded sound, as after a successful fetch and decode. The gate still waits for a ready context. */
+function stubJumpLoader(): JumpSoundLoader {
+  const buf = new FakeAudioBuffer(1, Math.round(8000 * JUMP_FILE_S), 8000) as unknown as AudioBuffer;
+  return { preload: () => undefined, setDecoder: () => undefined, buffer: () => buf };
+}
 
 // ------------------------------------------------------------------ cap history
 
@@ -104,10 +123,19 @@ function masterOf(ctx: FakeAudioContext): FakeAudioNode | null {
   return edge === undefined ? null : edge.from;
 }
 
-/** Channel gain nodes: every gain node except the master. */
+/** True for an envelope gain: one that was ever connected into another gain node that is not the master (jump sound, Sting). */
+function isEnvelope(ctx: FakeAudioContext, n: FakeAudioNode, master: FakeAudioNode | null): boolean {
+  return ctx.log.some((e) => e.op === 'connect' && e.from === n && 'kind' in e.to && e.to.kind === 'gain' && e.to !== master);
+}
+
+/**
+ * Channel gain nodes: every gain node except the master and except an envelope gain that feeds a channel's gain
+ * node (the jump sound and the Sting each have one, at most 1). An envelope sits in series with its channel, so
+ * counting it as well would count the same signal twice; the channel's own gain (times the master) is the bound.
+ */
 function channelsOf(ctx: FakeAudioContext): FakeGainNode[] {
   const master = masterOf(ctx);
-  return ctx.nodesOfKind('gain').filter((n) => n !== master) as FakeGainNode[];
+  return ctx.nodesOfKind('gain').filter((n) => n !== master && !isEnvelope(ctx, n, master)) as FakeGainNode[];
 }
 
 function combinedAt(ctx: FakeAudioContext, channels: readonly FakeAudioNode[], t: number): number {
@@ -171,6 +199,8 @@ interface Step { readonly a: Action; readonly dt: number }
 
 interface Scenario {
   readonly combo: number;
+  /** The Haunt_Mode the gate and every haunt are in. */
+  readonly mode: HauntMode;
   readonly levels: readonly [Level, Level];
   readonly capText: string | null;
   readonly soundOn: boolean;
@@ -178,6 +208,11 @@ interface Scenario {
   readonly unlockAtStart: boolean;
   /** What the engine passes to every haunt's `start`. */
   readonly info: StartInfo;
+  /**
+   * Time run after the haunts start and before the first step. 1600 ms passes the footsteps' 1.5 s wait, so the
+   * layer's own first gain request is still rising when the steps begin (the deleted whispers lead asked at once).
+   */
+  readonly settleMs: number;
   readonly steps: readonly Step[];
 }
 
@@ -235,15 +270,23 @@ function comboPickArb(comboCount: number): fc.Arbitrary<number> {
   );
 }
 
+/** Mostly the three scary modes; Gentle is drawn about one time in ten. */
+const modeArb = fc.oneof(
+  { weight: 9, arbitrary: fc.constantFrom<HauntMode>('classic', 'nightmare', 'tooScary') },
+  { weight: 1, arbitrary: fc.constant<HauntMode>('gentle') },
+);
+
 function scenarioArb(comboPick: fc.Arbitrary<number>): fc.Arbitrary<Scenario> {
   return fc.record({
     combo: comboPick,
+    mode: modeArb,
     levels: fc.tuple(levelArb, levelArb),
     capText: capTextArb,
     soundOn: fc.oneof({ weight: 9, arbitrary: fc.constant(true) }, { weight: 1, arbitrary: fc.constant(false) }),
     osReduced: fc.oneof({ weight: 3, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }),
     unlockAtStart: fc.oneof({ weight: 9, arbitrary: fc.constant(true) }, { weight: 1, arbitrary: fc.constant(false) }),
     info: startInfoArb,
+    settleMs: fc.constantFrom(0, 1600),
     steps: fc.array(fc.record({ a: actionArb, dt: dtArb }), { minLength: 8, maxLength: 16 }),
   });
 }
@@ -258,18 +301,30 @@ function combosOf(haunts: readonly Haunt[]): Haunt[][] {
 const isLayer = (h: Haunt): boolean => h.role === 'layer';
 
 /**
- * The engine's full crew: a lead and a companion (both orders), with every non-empty subset of the layers
- * running alongside them.
+ * The engine's full crew: a lead with every non-empty subset of the layers running alongside it, in each of the
+ * three scary modes, plus the Gentle crew (the candle; the layers are dropped there, as the engine does). The
+ * registry has one lead (the candle) since the whispers haunt was deleted (task 25.5), so there is no companion.
  */
-function ensemblesOf(haunts: readonly Haunt[]): Haunt[][] {
+const SCARY_MODES: readonly HauntMode[] = ['classic', 'nightmare', 'tooScary'];
+function ensemblesOf(haunts: readonly Haunt[]): { crews: Haunt[][]; modes: HauntMode[] } {
   const leads = haunts.filter((h) => !isLayer(h));
   const layers = haunts.filter(isLayer);
-  const out: Haunt[][] = [];
-  for (let mask = 1; mask < 2 ** layers.length; mask++) {
-    const subset = layers.filter((_, i) => (mask >> i) & 1);
-    for (const lead of leads) for (const companion of leads) if (lead !== companion) out.push([lead, companion, ...subset]);
+  const crews: Haunt[][] = [];
+  const modes: HauntMode[] = [];
+  for (const mode of SCARY_MODES) {
+    for (let mask = 1; mask < 2 ** layers.length; mask++) {
+      const subset = layers.filter((_, i) => (mask >> i) & 1);
+      for (const lead of leads) {
+        crews.push([lead, ...subset]);
+        modes.push(mode);
+      }
+    }
   }
-  return out;
+  for (const lead of leads) {
+    crews.push([lead, ...layers]);
+    modes.push('gentle');
+  }
+  return { crews, modes };
 }
 
 // ------------------------------------------------------------------ tallies
@@ -277,14 +332,15 @@ function ensemblesOf(haunts: readonly Haunt[]): Haunt[][] {
 interface Tally {
   scenarios: number; pairs: number; played: number; built: number; capDropPlaying: number; soundTogglePlaying: number;
   reduced: number; interrupted: number; capDropWhileFalling: number; risesChecked: number; windowChecks: number;
-  whispersPlayed: number; whispersScenarios: number; twoDrops: number; soundOffAfterDrop: number; fadePlaying: number;
+  /** Per sound layer id: scenarios that ran it with Sound on, an unlocked context and a cap of 0.05 or more at the start, and those where it built a source and some sound reached the destination. */
+  layerScenarios: Map<string, number>; layerPlayed: Map<string, number>; twoDrops: number; soundOffAfterDrop: number; fadePlaying: number;
   planInFlight: number; jumpRisesChecked: number;
   /** Scenarios with each ghost-dread flag (see `GHOST_FLAGS` and the `built:<layer>` flags), each counted once per scenario. */
   ghost: Map<string, number>;
 }
 const newTally = (): Tally => ({
   scenarios: 0, pairs: 0, played: 0, built: 0, capDropPlaying: 0, soundTogglePlaying: 0, reduced: 0, interrupted: 0,
-  capDropWhileFalling: 0, risesChecked: 0, windowChecks: 0, whispersPlayed: 0, whispersScenarios: 0,
+  capDropWhileFalling: 0, risesChecked: 0, windowChecks: 0, layerScenarios: new Map(), layerPlayed: new Map(),
   twoDrops: 0, soundOffAfterDrop: 0, fadePlaying: 0, planInFlight: 0, jumpRisesChecked: 0, ghost: new Map(),
 });
 /** Base property: single haunts and ordered pairs. Ensemble property: lead, companion and layers. */
@@ -298,10 +354,10 @@ const bump = (m: Map<number, number>, k: number): void => void m.set(k, (m.get(k
  * opening a port for the effect, so a Return_Moment really ran it.
  */
 const GHOST_FLAGS = [
-  'ghostDrawn', 'ghostReturnRan', 'jumpReturnRan', 'jumpPlaying', 'jumpReducedRan', 'returnAborted',
+  'ghostDrawn', 'ghostReturnRan', 'jumpReturnRan', 'jumpPlaying', 'jumpReducedRan', 'returnAborted', 'stingPlayed',
 ] as const;
-/** Only the ensemble property can have a lead, a companion and a layer at once. */
-const ENSEMBLE_FLAGS = ['layersWithLeadAndCompanion'] as const;
+/** Only the ensemble property has a lead and a layer at once. */
+const ENSEMBLE_FLAGS = ['layersWithLead'] as const;
 
 // ------------------------------------------------------------------ harness
 
@@ -325,15 +381,38 @@ function storageEventTarget(): {
 
 interface Slot { haunt: Haunt; port: GatePort | null; active: boolean; built: boolean }
 
-/** The port's audio with a read-only note of when the haunt's own `whenReady` callback runs. */
-function watched(slot: Slot, audio: AudioOut): AudioOut {
-  return { ...audio, whenReady: (cb) => audio.whenReady((ctx) => { slot.built = true; cb(ctx); }) };
+/**
+ * The port's audio with read-only notes: when the haunt's own `whenReady` callback runs, and which gain node a
+ * `playSting` opened (found by the growth of the gain nodes at that call, as for the jump channel).
+ */
+function watched(slot: Slot, audio: AudioOut, ctxOf: () => FakeAudioContext | undefined, onSting: (n: FakeGainNode) => void): AudioOut {
+  return {
+    ...audio,
+    whenReady: (cb) => audio.whenReady((ctx) => { slot.built = true; cb(ctx); }),
+    playSting(spec) {
+      const ctx = ctxOf();
+      const before = ctx === undefined ? -1 : ctx.nodesOfKind('gain').length;
+      const ok = audio.playSting(spec);
+      if (ok && ctx !== undefined) {
+        const gains = ctx.nodesOfKind('gain');
+        // The channel's gain node is made at the open; the Sting's own envelope gain node comes after it.
+        if (gains.length < before + 1) throw new Error('could not find the gain node of the Sting channel');
+        onSting(gains[before] as FakeGainNode);
+      }
+      return ok;
+    },
+  };
 }
 
 async function runScenario(
   combos: readonly Haunt[][], effects: readonly ReturnEffect[], s: Scenario, tl: Tally, countCombo: boolean,
 ): Promise<void> {
-  const combo = combos[s.combo];
+  const drawn = combos[s.combo];
+  // Gentle runs the candle only (20.12); the engine never starts a layer there.
+  // A combination of layers only gets the lead (the candle) instead, so Gentle always has something running.
+  const leadsOnly = drawn.filter((h) => !isLayer(h));
+  const combo = s.mode !== 'gentle' ? drawn : leadsOnly.length > 0 ? leadsOnly : [combos.flat().find((h) => !isLayer(h)) as Haunt];
+  const info: StartInfo = { ...s.info, mode: s.mode };
   const { clock, scheduler } = createFakeTime();
   const factory = createFakeAudioContextFactory(clock);
   const unlockTarget = new EventTarget();
@@ -353,11 +432,13 @@ async function runScenario(
     storageEvents: events.target,
     reducedMotion: createReducedMotion(mm.matchMedia),
     scheduler,
+    jumpSound: stubJumpLoader(),
     warn: (m) => void warnings.push(m),
   });
+  gate.setHauntMode(s.mode);
   const slots: Slot[] = combo.map((haunt) => ({ haunt, port: null, active: false, built: false }));
   const seen = new Set<string>();
-  /** Gain nodes of jump channels the controller opened (found at the moment of the open). */
+  /** Gain nodes of jump channels the controller opened and of Sting channels (found at the moment of the open): fast-attack channels. */
   const jumpNodes: FakeGainNode[] = [];
   const driver: ReturnDriver = createReturnDriver({
     gate, effects, scheduler, warn: (m) => void warnings.push(m),
@@ -379,6 +460,7 @@ async function runScenario(
 
   let appReduced = false;
   let osReduced = s.osReduced;
+  let elapsedMs = 0;
   let capModel = parseVolumeCap(storage.getItem(KEYS.volumeCap));
   const hist: CapHistory = { base: capModel, changes: [] };
   let mark = 0;
@@ -390,6 +472,10 @@ async function runScenario(
   };
   let lastDropT = Number.NEGATIVE_INFINITY;
   const ctxOf = (): FakeAudioContext | undefined => factory.contexts[0];
+  const onSting = (n: FakeGainNode): void => {
+    jumpNodes.push(n);
+    seen.add('stingPlayed');
+  };
 
   const nowCombined = (): number => {
     const ctx = ctxOf();
@@ -473,17 +559,24 @@ async function runScenario(
     // the controller opened it) may rise in 20 ms (300 ms under reduced motion), as in gd23. Nothing else is relaxed.
     const reduced = osReduced || appReduced;
     const jumpParams = new Set<unknown>(jumpNodes.map((n) => n.gain));
+    const envParams = new Set<unknown>(ctx.nodesOfKind('gain').filter((n) => isEnvelope(ctx, n, masterOf(ctx))).map((n) => (n as FakeGainNode).gain));
     for (let i = mark; i < ctx.automation.length; i++) {
       const c = ctx.automation[i];
       if (c.type !== 'linearRampToValueAtTime' || !c.param.label.startsWith('gain#')) continue;
+      if (envParams.has(c.param)) continue; // an envelope in series with a channel, not a channel gain
       const calls = c.param.calls;
       const prev = calls[calls.indexOf(c) - 1];
       expect(prev?.type, `${c.param.label}: a ramp is anchored by setValueAtTime`).toBe('setValueAtTime');
       if ((c.value as number) > (prev.value as number) + 1e-12) {
         const jump = jumpParams.has(c.param);
-        const min = jump ? (reduced ? 0.3 : 0.02) : reduced ? 1 : 0.3;
+        // Fast-attack channels (jump, Sting): 20 ms, 300 ms reduced. Others: 300 ms in Gentle and Classic, 20 ms in Nightmare
+        // and Too Scary (Property 23), 1000 ms under reduced motion in every mode.
+        const fastMode = s.mode === 'nightmare' || s.mode === 'tooScary';
+        const min = jump ? (reduced ? 0.3 : 0.02) : reduced ? 1 : fastMode ? 0.02 : 0.3;
         if (jump) tl.jumpRisesChecked++;
-        else tl.risesChecked++;
+        // Fast-attack rises (the Sting's and the Jumpscare's) are checked rising ramps too: the whispers lead that used to
+        // supply most of the ambient rises is gone, and the Sting alone gives about 590 per 700 runs.
+        tl.risesChecked++;
         expect(c.effectiveTime - c.atContextTime, `${c.param.label} rise ${prev.value} to ${c.value} (jump channel: ${jump})`).toBeGreaterThanOrEqual(min - EPS);
       }
     }
@@ -568,7 +661,7 @@ async function runScenario(
         const sl = slot(a.who);
         if (!sl.active) {
           sl.port = gate.open(sl.haunt.id);
-          sl.haunt.start(a.level, watched(sl, sl.port.audio), sl.port.visual, s.info);
+          sl.haunt.start(a.level, watched(sl, sl.port.audio, ctxOf, onSting), sl.port.visual, info);
           sl.active = true;
         }
         break;
@@ -585,7 +678,8 @@ async function runScenario(
         // The Return_Moment needs the audio graph to exist, so the jump channel's gain node can be found
         // when it opens. Before the first unlock the action does nothing (gd23 covers that order).
         if (ctxOf() === undefined) break;
-        driver.begin(a.args, osReduced || appReduced, (ms) => {
+        // The return is in the scenario's mode, as the engine does; in Gentle the controller runs none.
+        driver.begin({ ...a.args, mode: s.mode as RetArgs['mode'] }, osReduced || appReduced, (ms) => {
           for (const sl of slots) if (sl.active) sl.port?.fadeOut(ms);
         });
         break;
@@ -605,16 +699,23 @@ async function runScenario(
     }
     combo.forEach((haunt, i) => {
       const port = gate.open(haunt.id);
-      haunt.start(s.levels[i], watched(slots[i], port.audio), port.visual, s.info);
+      haunt.start(s.levels[i], watched(slots[i], port.audio, ctxOf, onSting), port.visual, info);
       slots[i].port = port;
       slots[i].active = true;
     });
     await flush();
     verify();
+    if (s.settleMs > 0) {
+      elapsedMs += s.settleMs;
+      scheduler.advance(s.settleMs);
+      await flush();
+      verify();
+    }
     for (const step of s.steps) {
       await perform(step.a);
       verify();
       // scheduler.advance moves the clock AND fires due timers: ticks, fade cleanups, the Return controller.
+      elapsedMs += step.dt;
       scheduler.advance(step.dt);
       await flush();
       verify();
@@ -633,12 +734,17 @@ async function runScenario(
     const built = ctx !== undefined && ctx.nodesOfKind('bufferSource').length > 0;
     tl.scenarios++;
     if (countCombo) bump(comboCounts, s.combo);
-    if (combo.length === 2) tl.pairs++;
+    if (drawn.length === 2) tl.pairs++;
     if (peak > AUDIBLE) tl.played++;
     if (built) tl.built++;
-    if (combo.some((h) => h.id === 'whispers')) {
-      tl.whispersScenarios++;
-      if (peak > AUDIBLE && built) tl.whispersPlayed++;
+    // A layer can only be heard when Sound is on, the context is unlocked and the cap is not near 0 at the start.
+    const audibleStart = s.soundOn && s.unlockAtStart && parseVolumeCap(s.capText) >= 0.05;
+    for (const h of combo) {
+      if (!isLayer(h) || h.id === 'ghostFigure' || !audibleStart) continue;
+      // The knock is one buffer scheduled at 6 s (Nightmare, Too Scary) or 12 s (Classic): only a scenario that ran longer can hear it.
+      if (h.id === 'knock' && elapsedMs < (knockAtMs(s.mode) ?? 0) + KNOCK_MARGIN_MS) continue;
+      tl.layerScenarios.set(h.id, (tl.layerScenarios.get(h.id) ?? 0) + 1);
+      if (peak > AUDIBLE && built) tl.layerPlayed.set(h.id, (tl.layerPlayed.get(h.id) ?? 0) + 1);
     }
     if (flags.capDropPlaying) tl.capDropPlaying++;
     if (flags.soundTogglePlaying) tl.soundTogglePlaying++;
@@ -650,7 +756,9 @@ async function runScenario(
     for (const sl of slots) if (sl.haunt.role === 'layer' && sl.built) seen.add(`built:${sl.haunt.id}`);
     if (seen.has('opened:ghostFigure')) seen.add('ghostReturnRan');
     if (seen.has('opened:jumpscare')) seen.add('jumpReturnRan');
-    if (combo.length >= 3 && slots.some((sl) => sl.haunt.role === 'layer' && sl.built)) seen.add('layersWithLeadAndCompanion');
+    // A layer counts as running with the lead when it built its sources or, for the Sting (no `whenReady`), played.
+    const layerRan = (sl: Slot): boolean => sl.haunt.role === 'layer' && (sl.built || (sl.haunt.id === 'sting' && seen.has('stingPlayed')));
+    if (combo.length >= 2 && slots.some(layerRan)) seen.add('layersWithLead');
     for (const f of seen) if (!f.startsWith('opened:')) tl.ghost.set(f, (tl.ghost.get(f) ?? 0) + 1);
     gate.dispose();
     root.remove();
@@ -662,24 +770,30 @@ async function runScenario(
 describe('Property 14: real adapter and real haunts stay under the cap', () => {
   const { haunts, effects } = loadRegistry();
   const combos = combosOf(haunts);
-  const ensembles = ensemblesOf(haunts);
+  const { crews: ensembles, modes: ensembleModes } = ensemblesOf(haunts);
   const layers = haunts.filter(isLayer);
 
   it('covers each haunt alone and every ordered pair of distinct haunts', () => {
     expect(haunts.length).toBeGreaterThanOrEqual(2);
-    expect(haunts.map((h) => h.id)).toEqual(expect.arrayContaining(['candle', 'whispers']));
+    expect(haunts.map((h) => h.id)).toEqual(expect.arrayContaining(['candle', 'footsteps', 'knock', 'sting', 'ghostFigure']));
+    expect(haunts.map((h) => h.id)).not.toContain('whispers');
     expect(combos.length).toBe(haunts.length + haunts.length * (haunts.length - 1));
   });
 
   it('the registry has the ghost-dread layers and return effects, so the suites below run them', () => {
-    expect(layers.map((h) => h.id).sort()).toEqual(['footsteps', 'ghostFigure', 'knock']);
+    expect(layers.map((h) => h.id).sort()).toEqual(['footsteps', 'ghostFigure', 'knock', 'sting']);
     expect(effects.map((e) => e.id).sort()).toEqual(['ghostFigure', 'jumpscare']);
     expect(effects.find((e) => e.id === 'jumpscare')?.jumpSound).toBe(true);
-    // Every ensemble has a lead, a companion and at least one layer; all 15 layer subsets in both lead orders.
-    expect(ensembles.length).toBe(2 * (2 ** layers.length - 1));
+    // Every ensemble has a lead and at least one layer: all 15 layer subsets with the one lead in each of the three
+    // scary modes, and the Gentle crew.
+    const leadCount = haunts.length - layers.length;
+    expect(leadCount).toBeGreaterThanOrEqual(1);
+    expect(ensembles.length).toBe(leadCount * (3 * (2 ** layers.length - 1) + 1));
+    expect(ensembles.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(ensembleModes)).toEqual(new Set(['gentle', 'classic', 'nightmare', 'tooScary']));
     for (const e of ensembles) {
-      expect(e.slice(0, 2).every((h) => !isLayer(h))).toBe(true);
-      expect(e.slice(2).length).toBeGreaterThanOrEqual(1);
+      expect(isLayer(e[0])).toBe(false);
+      expect(e.slice(1).length).toBeGreaterThanOrEqual(1);
     }
   });
 
@@ -717,7 +831,7 @@ describe('Property 14: real adapter and real haunts stay under the cap', () => {
   // **Validates: Requirements 1.7, 9.4**
   it('ensemble: lead, companion and layers together, with Return_Moments, keep the combined gain under the cap', async () => {
     await fc.assert(
-      fc.asyncProperty(scenarioArb(fc.constantFrom(...indexRange(0, ensembles.length))), (s) => runScenario(ensembles, effects, s, ensembleTally, false)),
+      fc.asyncProperty(scenarioArb(fc.constantFrom(...indexRange(0, ensembles.length))).map((s) => ({ ...s, mode: ensembleModes[s.combo] })), (s) => runScenario(ensembles, effects, s, ensembleTally, false)),
       { numRuns: ENSEMBLE_RUNS },
     );
   }, SLOW_TEST_MS);
@@ -729,14 +843,16 @@ describe('Property 14: real adapter and real haunts stay under the cap', () => {
     expect(n).toBe(NUM_RUNS);
     // P14_TALLY=<path>: append the tallies of this run to that file (vitest hides console output here).
     if (process.env.P14_TALLY) {
-      const dump = (t: Tally, extra: object): string => JSON.stringify({ ...t, ghost: Object.fromEntries(t.ghost), ...extra });
+      const dump = (t: Tally, extra: object): string => JSON.stringify({ ...t, ghost: Object.fromEntries(t.ghost), layerScenarios: Object.fromEntries(t.layerScenarios), layerPlayed: Object.fromEntries(t.layerPlayed), ...extra });
       appendFileSync(process.env.P14_TALLY, `${dump(tally, { combos: [...comboCounts] })}\n${dump(ensembleTally, {})}\n`);
     }
     const pPairs = (haunts.length * (haunts.length - 1)) / combos.length;
     expect(tally.pairs, 'pairs').toBeGreaterThanOrEqual(floor(n, pPairs));
     for (let i = 0; i < combos.length; i++) expect(comboCounts.get(i) ?? 0, `combo ${combos[i].map((h) => h.id).join('+')}`).toBeGreaterThanOrEqual(floor(n, 1 / combos.length));
     expect(tally.played, 'scenarios with sound at the destination').toBeGreaterThanOrEqual(floor(n, COVER.played));
-    expect(tally.whispersPlayed, 'whispers built a source and produced gain').toBeGreaterThanOrEqual(floor(tally.whispersScenarios, COVER.whispersPlayed));
+    for (const id of ['footsteps', 'knock', 'sting']) {
+      expect(tally.layerPlayed.get(id) ?? 0, `${id} built a source and produced gain`).toBeGreaterThanOrEqual(floor(tally.layerScenarios.get(id) ?? 0, COVER.layerPlayed[id]));
+    }
     expect(tally.capDropPlaying, 'cap drops while playing').toBeGreaterThanOrEqual(floor(n, COVER.capDropPlaying));
     expect(tally.soundTogglePlaying, 'sound toggles while playing').toBeGreaterThanOrEqual(floor(n, COVER.soundTogglePlaying));
     expect(tally.reduced, 'reduced motion').toBeGreaterThanOrEqual(floor(n, COVER.reduced));
@@ -745,8 +861,10 @@ describe('Property 14: real adapter and real haunts stay under the cap', () => {
     expect(tally.twoDrops, 'two cap drops within 50 ms').toBeGreaterThanOrEqual(floor(n, COVER.twoDrops));
     expect(tally.soundOffAfterDrop, 'sound off right after a cap drop').toBeGreaterThanOrEqual(floor(n, COVER.soundOffAfterDrop));
     expect(tally.fadePlaying, 'fadeOut or fadeOutAll while playing').toBeGreaterThanOrEqual(floor(n, COVER.fadePlaying));
-    expect(tally.planInFlight, 'plans while a ramp is in flight').toBeGreaterThanOrEqual(floor(n, COVER.planInFlight));
-    // Measured 418.9 rising ramps per run (SD 23.7) over 40 runs: the floor of n = 300 is 5 SD below.
+    // Measured over 100 independent batches of 700 runs with the current registry: mean 308.95, SD 13.77, so the floor is
+    // floor(mean - 4 SD) = 253 (was share 0.5 of 700 = 297 with the whispers lead; lowering approved by the user, see BUILD_LOG 25.7).
+    expect(tally.planInFlight, 'plans while a ramp is in flight').toBeGreaterThanOrEqual(PLAN_IN_FLIGHT_FLOOR);
+    // Rising ramps checked, all channels including fast-attack ones. Measured over 100 batches: mean 856.8, SD 44.7, min 742. Floor kept at n = 700.
     expect(tally.risesChecked, 'rising ramps checked').toBeGreaterThanOrEqual(n);
   });
 
@@ -757,7 +875,9 @@ describe('Property 14: real adapter and real haunts stay under the cap', () => {
     for (const [name, tl, share] of [['base', tally, GHOST_BASE], ['ensemble', ensembleTally, GHOST_ENSEMBLE]] as const) {
       const n = tl.scenarios;
       // ghostFigure makes no sound, so it never calls `whenReady`: its flag is `ghostDrawn` (below).
-      for (const h of layers.filter((x) => x.id !== 'ghostFigure')) {
+      // The Sting plays through `playSting`, not `whenReady`: its flag is `stingPlayed` (the stub loader gives
+      // the gate a jump sound, so the Sting really plays here).
+      for (const h of layers.filter((x) => x.id !== 'ghostFigure' && x.id !== 'sting')) {
         expect(tl.ghost.get(`built:${h.id}`) ?? 0, `${name}: layer ${h.id} built its sources`).toBeGreaterThanOrEqual(floor(n, share[`built:${h.id}`] ?? share.built));
       }
       const flagsHere: readonly string[] = name === 'base' ? GHOST_FLAGS : [...GHOST_FLAGS, ...ENSEMBLE_FLAGS];
@@ -767,13 +887,15 @@ describe('Property 14: real adapter and real haunts stay under the cap', () => {
   });
 });
 
+/** Floor for 'plans while a ramp is in flight' at NUM_RUNS = 700 (see the coverage test). */
+const PLAN_IN_FLIGHT_FLOOR = 253;
 /**
  * Expected shares of scenarios, from tallies measured over 40 runs of 300 scenarios (see docs/BUILD_LOG.md).
  * `floor` puts each check 4 binomial SD below the share. Shares near 0.03 give a floor of 1: at least once.
  */
 const COVER = {
-  played: 0.51, whispersPlayed: 0.7, capDropPlaying: 0.18, soundTogglePlaying: 0.19, reduced: 0.46, interrupted: 0.15,
-  capDropWhileFalling: 0.11, twoDrops: 0.035, soundOffAfterDrop: 0.03, fadePlaying: 0.15, planInFlight: 0.5,
+  played: 0.51, layerPlayed: { footsteps: 0.7, knock: 0.7, sting: 0.7 } as Record<string, number>, capDropPlaying: 0.18, soundTogglePlaying: 0.19, reduced: 0.46, interrupted: 0.15,
+  capDropWhileFalling: 0.11, twoDrops: 0.035, soundOffAfterDrop: 0.03, fadePlaying: 0.15, 
 };
 
 /**
@@ -784,9 +906,10 @@ const COVER = {
  */
 type ShareMap = Record<string, number>;
 const GHOST_BASE: ShareMap = {
-  built: 0.25, ghostDrawn: 0.24, ghostReturnRan: 0.6, jumpReturnRan: 0.38, jumpPlaying: 0.12, jumpReducedRan: 0.14, returnAborted: 0.06,
+  built: 0.25, ghostDrawn: 0.24, ghostReturnRan: 0.6, jumpReturnRan: 0.38, jumpPlaying: 0.12, jumpReducedRan: 0.14, returnAborted: 0.06, stingPlayed: 0.15,
 };
 const GHOST_ENSEMBLE: ShareMap = {
-  built: 0.44, ghostDrawn: 0.4, ghostReturnRan: 0.58, jumpReturnRan: 0.4, jumpPlaying: 0.12, jumpReducedRan: 0.14, returnAborted: 0.06,
-  layersWithLeadAndCompanion: 0.8,
+  built: 0.44, ghostDrawn: 0.4, ghostReturnRan: 0.58, jumpReturnRan: 0.4, jumpPlaying: 0.12, jumpReducedRan: 0.14, returnAborted: 0.06, stingPlayed: 0.3,
+  // Replaces layersWithLeadAndCompanion (0.8): there is no companion since task 25.5. Same floor.
+  layersWithLead: 0.8,
 };

@@ -30,7 +30,6 @@ export function createHauntEngine(deps: EngineDeps): HauntEngine {
     spoiler: wiring.spoiler,
     scheduler: deps.scheduler,
     random: wiring.extraRandom,
-    demo: deps.demo === true,
     warn: deps.warn,
   });
   const hauntById = new Map(deps.haunts.map((h) => [h.id, h] as const).reverse());
@@ -102,6 +101,7 @@ export function createHauntEngine(deps: EngineDeps): HauntEngine {
   }
   function setMode(next: HauntMode): void {
     mode = next;
+    deps.gate.setHauntMode(next);
     selection = selectByMode(uniqueHaunts, mode);
     hauntIds = selection.leads.map((h) => h.id);
   }

@@ -56,8 +56,8 @@ describe('abort (Requirements 3.7, 3.11, 5.13, 8.10)', () => {
   });
 });
 
-describe('history (Requirement 5.3)', () => {
-  it('records only qualifying returns, with the jumpscare outcome, keeping the last two', () => {
+describe('no history (Requirement 20.3)', () => {
+  it('plans each return from its own away time alone: the same Jumpscare decision after any earlier returns', () => {
     const env = makeEnv(() => 0);
     const c = env.controller([]);
     const go = (awayMs: number): ReturnPlan => {
@@ -65,20 +65,24 @@ describe('history (Requirement 5.3)', () => {
       env.scheduler.advance(3000);
       return plan;
     };
-    expect(go(9_999).qualifying).toBe(false);
-    expect(c.history()).toEqual([]);
-    expect(go(10_000).jumpscare).not.toBeNull();
-    expect(c.history()).toEqual([true]);
-    expect(go(10_000).jumpscare).not.toBeNull();
-    expect(c.history()).toEqual([true, true]);
-    // Nightmare allows two jumpscares in a window: the third return has none.
-    expect(go(10_000).jumpscare).toBeNull();
-    expect(c.history()).toEqual([true, false]);
+    expect(go(4_999).jumpscare).toBeNull();
+    expect(go(4_999).qualifying).toBe(false);
+    // Three scares in a row, and a fourth after a non-scare: nothing earlier blocks one.
+    for (let i = 0; i < 4; i += 1) {
+      const plan = go(5_000);
+      expect(plan.jumpscare).not.toBeNull();
+      expect(plan.qualifying).toBe(true);
+    }
+    expect(go(4_999).jumpscare).toBeNull();
+    expect(go(5_000).jumpscare).not.toBeNull();
   });
 
   it('takes the rolls from the injected random, never from Math.random', () => {
-    const env = makeEnv(() => 0.99);
-    const c = env.controller([]);
+    const run = (random: () => number) => {
+      const env = makeEnv(random);
+      const c = env.controller([]);
+      return plain(c.begin(CLASSIC, noRetire));
+    };
     const spy = Math.random;
     let called = 0;
     Math.random = () => {
@@ -86,11 +90,12 @@ describe('history (Requirement 5.3)', () => {
       return 0;
     };
     try {
-      expect(plain(c.begin(CLASSIC, noRetire)).jumpscare).toBeNull();
+      // The decision does not use a roll, but the close-up length does: 0 gives the shortest, 0.99 the longest.
+      expect(run(() => 0).jumpscare?.durationMs).toBe(700);
+      expect(run(() => 0.99).jumpscare?.durationMs).toBe(1195);
     } finally {
       Math.random = spy;
     }
     expect(called).toBe(0);
-    expect(c.history()).toEqual([false]);
   });
 });

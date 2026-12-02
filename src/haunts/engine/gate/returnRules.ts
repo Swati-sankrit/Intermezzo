@@ -38,6 +38,41 @@ export function jumpHeadroom(cap: number, othersCurrent: readonly number[]): num
   return nonNegative(limit - others);
 }
 
+/** The Too Scary shake never lasts longer than this (haunt-safety, Req 20.14, 20.15). */
+export const SHAKE_MAX_MS = 300;
+/** ...and never moves the page further than this. */
+export const SHAKE_MAX_PX = 6;
+/** Time between two positions of the shake. */
+export const SHAKE_STEP_MS = 16;
+const SHAKE_SWINGS = 3;
+
+export interface ShakePlan {
+  readonly durationMs: number;
+  readonly amplitudePx: number;
+}
+
+/**
+ * The shake the gate renders. `null` under reduced motion, and also for a missing, invalid or
+ * zero request. Otherwise at most 300 ms long and at most 6 px.
+ */
+export function planShake(requestedMs: number | undefined, reduced: boolean): ShakePlan | null {
+  if (reduced || requestedMs === undefined) return null;
+  const durationMs = Math.min(SHAKE_MAX_MS, nonNegative(requestedMs));
+  return durationMs > 0 ? { durationMs, amplitudePx: SHAKE_MAX_PX } : null;
+}
+
+/**
+ * Page offset (px) `elapsedMs` into a shake: three swings whose size decays linearly to 0 at the end.
+ * Each axis stays within the plan's amplitude; outside [0, duration] the offset is 0.
+ */
+export function shakeOffset(plan: ShakePlan, elapsedMs: number): { x: number; y: number } {
+  // Tested on the elapsed time itself: a tiny negative time divides to -0, which a test on the ratio would let through.
+  if (!(elapsedMs >= 0) || !(elapsedMs < plan.durationMs)) return { x: 0, y: 0 };
+  const p = elapsedMs / plan.durationMs;
+  const size = plan.amplitudePx * (1 - p);
+  return { x: size * Math.sin(2 * Math.PI * SHAKE_SWINGS * p), y: 0.5 * size * Math.sin(2 * Math.PI * (SHAKE_SWINGS + 1) * p + 1) };
+}
+
 /**
  * Fade length the gate applies. Missing or invalid input counts as 0, negative counts as 0.
  * Under reduced motion the result is at least the per-kind floor; otherwise it is the request.

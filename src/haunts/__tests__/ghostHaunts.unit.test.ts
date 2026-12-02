@@ -55,22 +55,23 @@ describe('contract of the five haunt files', () => {
     const { haunts, effects } = loadRegistry((m) => void warnings.push(m));
     expect(warnings.filter((m) => /footsteps|whispers|knock|ghostFigure|jumpscare/.test(m))).toEqual([]);
     const byId = (id: string): Haunt | undefined => haunts.find((h) => h.id === id);
-    expect(byId('footsteps')).toMatchObject({ role: 'layer', minLevel: 1, modes: ['classic', 'nightmare'] });
+    const scary = ['classic', 'nightmare', 'tooScary'];
+    expect(byId('footsteps')).toMatchObject({ role: 'layer', minLevel: 1, modes: scary });
     expect(byId('breathing')).toBeUndefined();
-    expect(byId('whispers')?.modes).toEqual(['gentle']);
-    expect(byId('knock')).toMatchObject({ role: 'layer', minLevel: 3, modes: ['classic', 'nightmare'] });
-    expect(byId('ghostFigure')).toMatchObject({ role: 'layer', minLevel: 1, modes: ['classic', 'nightmare'] });
+    expect(byId('whispers')).toBeUndefined();
+    expect(byId('knock')).toMatchObject({ role: 'layer', minLevel: 1, modes: scary });
+    expect(byId('ghostFigure')).toMatchObject({ role: 'layer', minLevel: 1, modes: scary });
     expect(effects.map((e) => e.id)).toEqual(expect.arrayContaining(['ghostFigure', 'jumpscare']));
     expect(effects.find((e) => e.id === 'jumpscare')?.jumpSound).toBe(true);
   });
-  it('selects whispers only in Gentle and no breathing in any mode (17.8)', () => {
+  it('Gentle runs the candle only, and no mode has whispers or breathing (20.12)', () => {
     const { haunts } = loadRegistry();
-    const ids = (m: 'gentle' | 'classic' | 'nightmare'): string[] => {
+    const ids = (m: 'gentle' | 'classic' | 'nightmare' | 'tooScary'): string[] => {
       const s = selectByMode(haunts, m);
       return [...s.leads, ...s.layers].map((h) => h.id);
     };
-    expect(ids('gentle')).toContain('whispers');
-    for (const m of ['classic', 'nightmare'] as const) {
+    expect(ids('gentle')).toEqual(['candle']);
+    for (const m of ['classic', 'nightmare', 'tooScary'] as const) {
       expect(ids(m)).not.toContain('whispers');
       expect(ids(m)).not.toContain('breathing');
       expect(ids(m)).toEqual(expect.arrayContaining(['candle', 'footsteps', 'knock']));
@@ -170,7 +171,7 @@ describe('audio layers without an audio context', () => {
     const sources = w.ctx.nodesOfKind('bufferSource') as FakeBufferSourceNode[];
     expect(sources).toHaveLength(1);
     expect(sources[0].startCalls).toHaveLength(1);
-    expect((sources[0].startCalls[0] as number) - w.ctx.currentTime).toBeLessThan(0.5);
+    expect((sources[0].startCalls[0] as number) - w.ctx.currentTime).toBeCloseTo(12, 6);
     run.stop();
   });
   it('sound off keeps every layer silent at the output', async () => {
@@ -181,10 +182,10 @@ describe('audio layers without an audio context', () => {
     const firstSources = first.sources();
     const second = await w.startLayer(knock, 3);
     const secondSources = second.sources();
-    w.scheduler.advance(2000);
+    w.scheduler.advance(14000);
     for (const sources of [firstSources, secondSources]) {
       expect(sources).toHaveLength(1);
-      for (let t = 0; t <= 4; t += 0.25) expect(w.ctx.effectiveGainAt(sources[0], t)).toBe(0);
+      for (let t = 0; t <= 14; t += 0.25) expect(w.ctx.effectiveGainAt(sources[0], t)).toBe(0);
     }
     first.stop();
     second.stop();
@@ -192,18 +193,58 @@ describe('audio layers without an audio context', () => {
 });
 
 describe('knock', () => {
-  it('starts exactly one source, under 0.5 s after ready, and never again', async () => {
+  it.each([['classic', 12], ['nightmare', 6], ['tooScary', 6]] as const)(
+    '%s: schedules one source %s s after the look-away starts, on the audio clock, and never again',
+    async (mode, seconds) => {
+      const w = make();
+      await w.unlock();
+      const readyAt = w.ctx.currentTime;
+      const run = await w.startLayer(knock, 1, startInfo({ mode }));
+      expect(run.sources()).toHaveLength(1);
+      const [src] = run.sources();
+      expect(src.startCalls).toHaveLength(1);
+      expect((src.startCalls[0] as number) - readyAt).toBeCloseTo(seconds, 6);
+      expect(src.loop).toBe(false);
+      run.advance(30000);
+      expect(run.sources()).toHaveLength(1);
+      expect(src.startCalls).toHaveLength(1);
+      run.stop();
+    },
+  );
+  it('a return before the knock plays none: stop cancels the source and disconnects every node', async () => {
+    const w = make();
+    await w.unlock();
+    const run = await w.startLayer(knock, 1, startInfo({ mode: 'nightmare' }));
+    const [src] = run.sources();
+    const at = src.startCalls[0] as number;
+    run.advance(3000); // back at 3 s, the knock was due at 6 s
+    expect(w.ctx.currentTime).toBeLessThan(at);
+    run.stop();
+    expect(src.stopCalls).toHaveLength(1);
+    expectAllDisconnected(w, run.nodes());
+    run.advance(10000);
+    expect(src.startCalls).toHaveLength(1);
+  });
+  it('asks for no gain until the knock is near, so it holds no headroom while quiet', async () => {
+    const w = make();
+    await w.unlock();
+    const run = await w.startLayer(knock, 1, startInfo({ mode: 'classic' }));
+    run.advance(5000);
+    expect(w.ctx.effectiveGainAt(run.sources()[0], w.ctx.currentTime)).toBe(0);
+    run.advance(7000); // 12 s: the gain was raised 1 s before
+    expect(w.ctx.effectiveGainAt(run.sources()[0], w.ctx.currentTime)).toBeGreaterThan(0);
+    run.stop();
+  });
+  it('plays once per start (the engine starts it once per look-away)', async () => {
     const w = make();
     await w.unlock();
     const readyAt = w.ctx.currentTime;
-    const run = await w.startLayer(knock, 3);
+    const run = await w.startLayer(knock, 1);
     expect(run.sources()).toHaveLength(1);
     const [src] = run.sources();
     expect(src.startCalls).toHaveLength(1);
     const at = src.startCalls[0] as number;
     expect(at).toBeGreaterThanOrEqual(readyAt);
-    expect(at - readyAt).toBeLessThan(0.5);
-    expect(src.loop).toBe(false);
     run.advance(10000);
     expect(run.sources()).toHaveLength(1);
     expect(src.startCalls).toHaveLength(1);
@@ -222,15 +263,20 @@ describe('knock', () => {
   });
   it.each([false, true])('gain at the knock start never exceeds the layer target (reduced motion %s)', async (reduced) => {
     const w = make({ reduced });
-    const run = await w.startLayer(knock, 3);
+    const run = await w.startLayer(knock, 1);
     const [src] = run.sources();
     const startAt = src.startCalls[0] as number;
+    run.advance(startAt * 1000);
     const atStart = w.ctx.effectiveGainAt(src, startAt);
     const target = w.ctx.effectiveGainAt(src, startAt + 10);
     expect(target).toBeGreaterThan(0);
     expect(target).toBeLessThanOrEqual(0.5);
     expect(atStart).toBeLessThanOrEqual(target + 1e-9);
-    if (reduced) expect(atStart).toBeLessThan(target);
+    if (reduced) {
+      const midRise = w.ctx.effectiveGainAt(src, startAt - 1);
+      expect(midRise).toBeGreaterThan(0);
+      expect(midRise).toBeLessThan(target);
+    }
     run.stop();
   });
 });

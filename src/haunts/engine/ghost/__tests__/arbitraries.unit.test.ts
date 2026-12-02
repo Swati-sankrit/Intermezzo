@@ -76,8 +76,8 @@ describe('ghost generators', () => {
     expect(fc.sample(chapterScriptArb, 200).some((s) => s.ops.some((o) => o.k === 'chapter'))).toBe(true);
   });
 
-  it('any-mode input produces all three modes', () => {
+  it('any-mode input produces all four modes', () => {
     const modes = new Set(fc.sample(returnInputAnyModeArb, 200).map((i) => i.mode));
-    expect(modes.size).toBe(3);
+    expect(modes.size).toBe(4);
   });
 });

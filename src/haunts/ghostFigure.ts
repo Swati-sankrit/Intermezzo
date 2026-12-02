@@ -6,7 +6,7 @@ import type {
 export const id = 'ghostFigure';
 export const name = 'A ghost stands nearby';
 export const role = 'layer' as const;
-export const modes: readonly HauntMode[] = ['classic', 'nightmare'];
+export const modes: readonly HauntMode[] = ['classic', 'nightmare', 'tooScary'];
 export const minLevel: HauntLevel = 1;
 
 const LABEL = 'A ghost stands nearby';

@@ -8,12 +8,17 @@
  */
 import type { GlitchSpec, OverlayKind, ReturnVisualOut } from '../returnTypes';
 import type { VisualLayer, VisualOut } from '../types';
-import { planOverlayFade, type FadeKind } from './returnRules';
+import { planOverlayFade, planShake, shakeOffset, SHAKE_STEP_MS, type FadeKind } from './returnRules';
+import type { TickScheduler } from './tickHost';
 import { buildGhostPicture } from './ghostPicture';
+import { overlayZoom } from '../ghost/imageFit';
 import { parseSvgMarkup } from './svgMarkup';
 
 export interface ReturnVisualDeps {
   readonly root: HTMLElement;
+  readonly scheduler: TickScheduler;
+  /** The reader page element the shake moves (not `body`, so fixed overlays and dialogs stay put). */
+  page?(): HTMLElement | null;
   reduced(): boolean;
   warn(msg: string): void;
 }
@@ -62,7 +67,7 @@ function createOverlay(kind: OverlayKind, deps: ReturnVisualDeps, isEnded: () =>
   el.setAttribute('data-overlay-kind', kind);
   el.setAttribute('aria-hidden', 'true');
   for (const [name, value] of [
-    ['position', 'absolute'], ['inset', '0'], ['pointer-events', 'none'], ['opacity', '0'],
+    ['position', 'absolute'], ['inset', '0'], ['overflow', 'hidden'], ['pointer-events', 'none'], ['opacity', '0'],
     ['transition-property', 'opacity'], ['transition-timing-function', 'linear'],
   ] as const) {
     el.style.setProperty(name, value);
@@ -82,7 +87,7 @@ function createOverlay(kind: OverlayKind, deps: ReturnVisualDeps, isEnded: () =>
       if (removed || isEnded()) return;
       el.replaceChildren();
       const r = root.getBoundingClientRect();
-      const pic = buildGhostPicture(doc, name, fit, { width: r.width, height: r.height }, 'center');
+      const pic = buildGhostPicture(doc, name, fit, { width: r.width, height: r.height }, 'center', overlayZoom(fit.zoom));
       if (pic !== null) el.appendChild(pic);
     },
     setOpacity(next, fadeMs) {
@@ -127,6 +132,35 @@ function createOverlay(kind: OverlayKind, deps: ReturnVisualDeps, isEnded: () =>
 export function createReturnVisual(base: VisualOut, deps: ReturnVisualDeps): ReturnVisual {
   const overlays = new Set<OverlayRecord>();
   let ended = false;
+  let shaken = false;
+  let stopShake: (() => void) | null = null;
+
+  /** One shake per port: a decaying translate on the page, set step by step on the gate's scheduler. */
+  function shake(requestedMs: number): void {
+    const plan = planShake(requestedMs, deps.reduced());
+    const page = deps.page?.() ?? null;
+    if (ended || shaken || plan === null || page === null) return;
+    shaken = true;
+    const before = page.style.transform;
+    let timer: unknown = null;
+    let step = 0;
+    const stop = (): void => {
+      if (stopShake === null) return;
+      stopShake = null;
+      if (timer !== null) deps.scheduler.clearTimeout(timer);
+      page.style.transform = before;
+    };
+    stopShake = stop;
+    const tick = (): void => {
+      step += 1;
+      const elapsed = step * SHAKE_STEP_MS;
+      if (elapsed >= plan.durationMs) return stop();
+      const { x, y } = shakeOffset(plan, elapsed);
+      page.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+      timer = deps.scheduler.setTimeout(tick, SHAKE_STEP_MS);
+    };
+    tick();
+  }
 
   const visual: ReturnVisualOut = {
     glow: base.glow,
@@ -139,19 +173,23 @@ export function createReturnVisual(base: VisualOut, deps: ReturnVisualDeps): Ret
     },
     // Real Glitch effect: task 8.3. Until then the gate grants no flickers, so nothing flashes.
     runGlitch: (_spec: GlitchSpec) => ({ grantedFlickers: 0 }),
+    shake: (spec) => shake(spec.durationMs),
   };
 
   return {
     visual,
     fadeAndRemove(ms) {
       ended = true;
+      stopShake?.();
       for (const o of overlays) o.fade(ms);
     },
     fadeOut(ms) {
+      stopShake?.();
       for (const o of overlays) o.fade(ms);
     },
     removeAll() {
       ended = true;
+      stopShake?.();
       for (const o of overlays) o.destroy();
       overlays.clear();
     },

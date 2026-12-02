@@ -10,7 +10,6 @@ import {
 import type { ReadingContext } from '../haunts/engine/returnTypes';
 import { HauntStage } from './HauntStage';
 import { SafetyNotice } from './SafetyNotice';
-import { isDemoMode } from './shell/ghostPlacement';
 import { useHauntEngine } from './useHauntEngine';
 import { useHauntSettings } from './useHauntSettings';
 
@@ -27,9 +26,7 @@ export function HauntLayer({ subscribeSignal, cameraChoice = 'unanswered', readi
   const { settings } = useHauntSettings();
   const [hosts, setHosts] = useState<VisualHosts | null>(null);
   const gateRef = useRef<Gate | null>(null);
-  // Read once: a reload without ?demo=1 turns Demo_Mode off.
-  const [demo] = useState(() => isDemoMode(window.location.search));
-  useHauntEngine(hosts, subscribeSignal, settings, gateRef, reading, demo);
+  useHauntEngine(hosts, subscribeSignal, settings, gateRef, reading);
 
   return (
     <>
