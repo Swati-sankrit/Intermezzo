@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",
     "@fontsource/literata": "^5.3.0",
+    "@fontsource/nosifer": "^5.3.0",
     "@mediapipe/tasks-vision": "1.2.3",
     "epubjs": "^0.3.93",
     "react": "^19.3.1",

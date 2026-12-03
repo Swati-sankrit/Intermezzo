@@ -23,7 +23,7 @@ When you drift, the room notices. A look-away of 5 seconds or more is a distract
 | Nightmare | ink bleeds in | the page edges warp | close-up and sound | Behind you if allowed, else the close-up |
 | Too Scary | warp and a quick bleed | Behind you if allowed, else the close-up | Behind you, then the close-up | the longest close-up |
 
-Margin lines are warm paper colour with a faint blood-red glow, never red text. Everything happens inside the 3-second return moment and ends at once on a new look-away. Under reduced motion there is no warp and no shake, only slow fades.
+The ghost's escalation lines on return are large, centred blood-red text in Nosifer that bleeds in from the top with a few drips, holds and fades. The reward line and Gentle's line stay quiet in the margin, in warm paper colour with a faint red glow. Everything happens inside the 3-second return moment and ends at once on a new look-away. Under reduced motion there is no warp and no shake, only slow fades.
 
 **Behind you** (opt-in, off by default, in The Séance): for about 2.5 seconds the screen shows your own camera image as grainy black-and-white CCTV, with the ghost behind one shoulder. See Privacy above: it is shown only on your screen and never saved or sent. It needs the camera on, is never used in Gentle, and otherwise the usual close-up is used.
 
@@ -72,8 +72,9 @@ Fonts are bundled from npm via Fontsource and served from this app. Nothing load
 |---|---|---|---|
 | @fontsource/literata | Literata (reading text) | SIL Open Font License 1.1 (OFL-1.1) | 400 |
 | @fontsource/cormorant-garamond | Cormorant Garamond (headings, titles) | SIL Open Font License 1.1 (OFL-1.1) | 500, 600 |
+| @fontsource/nosifer | Nosifer (the ghost's escalation lines on return, and the Behind you caption) | SIL Open Font License 1.1 (OFL-1.1) | 400 |
 
-Interface labels use the system UI font. The `license` field in both packages' package.json reads `OFL-1.1`.
+Interface labels use the system UI font. The `license` field in all three packages' package.json reads `OFL-1.1`. Nosifer has one weight (400) and is used only for the ghost's escalation lines.
 
 ## Images and audio (`public/ghosts/`, `public/sounds/`)
 

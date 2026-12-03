@@ -172,22 +172,83 @@ describe('?demo=1', () => {
   });
 });
 
-describe('margin lines stay beside the column', () => {
-  it('on a wide screen the line sits in a side region and never overlaps the column', () => {
+const line = (sel: string): HTMLElement | null => document.querySelector<HTMLElement>(sel);
+const escalation = '.haunt-overlay[data-overlay-kind="line"] .haunt-line';
+
+describe('the ghost\'s escalation lines are blood text', () => {
+  it.each([
+    ['classic', 1, HELLO],
+    ['nightmare', 1, COUNT],
+    ['tooScary', 1, SEEN],
+  ] as const)('%s step %i: the line is in the blood style, sized, with drips, and the page text is untouched', (mode, _step, text) => {
+    const w = start(mode);
+    const before = w.column.innerHTML;
+    w.distract(6000);
+    const p = line(escalation);
+    expect(p?.textContent).toBe(text);
+    expect(p?.classList.contains('haunt-blood')).toBe(true);
+    const px = parseFloat(p?.style.fontSize ?? 'NaN');
+    expect(px).toBeGreaterThanOrEqual(16);
+    expect(px).toBeLessThanOrEqual(56);
+    expect(p?.querySelectorAll('.haunt-blood__drip').length).toBeGreaterThanOrEqual(3);
+    expect(p?.style.getPropertyValue('--blood-ms')).toBe('2400ms');
+    expect(w.column.innerHTML).toBe(before);
+  });
+  it('the line is the whole return moment\'s only text: it is gone with the moment, inside 3 s', () => {
     const w = start('classic');
     w.distract(6000);
-    const p = document.querySelector<HTMLElement>('.haunt-overlay[data-overlay-kind="line"] .haunt-line');
-    expect(p).not.toBeNull();
-    expect(p?.getAttribute('data-spot')).toBe('right');
-    const left = parseFloat(p?.style.left ?? 'NaN');
-    const width = parseFloat(p?.style.width ?? 'NaN');
-    expect(left).toBeGreaterThanOrEqual(700); // the column ends at 700
-    expect(left + width).toBeLessThanOrEqual(1000);
+    expect(line(escalation)).not.toBeNull();
+    w.advance(2999);
+    w.advance(1);
+    expect(document.querySelectorAll('.haunt-blood')).toHaveLength(0);
   });
-  it('on a phone there is no side room, so the line goes to a band at the top edge', () => {
-    const w = start('classic', { width: 360 });
+  it('a new look-away removes it at once', () => {
+    const w = start('classic');
     w.distract(6000);
-    const p = document.querySelector('.haunt-overlay[data-overlay-kind="line"] .haunt-line');
-    expect(p?.classList.contains('haunt-line--band')).toBe(true);
+    w.advance(200);
+    w.setSignal('away');
+    w.advance(100);
+    expect(document.querySelectorAll('.haunt-blood')).toHaveLength(0);
+  });
+  it('the font is smaller on a phone than on a wide screen', () => {
+    const wide = start('tooScary');
+    wide.distract(6000);
+    const widePx = parseFloat(line(escalation)?.style.fontSize ?? 'NaN');
+    wide.dispose();
+    const phone = start('tooScary', { width: 360 });
+    phone.distract(6000);
+    const phonePx = parseFloat(line(escalation)?.style.fontSize ?? 'NaN');
+    expect(phonePx).toBeLessThan(widePx);
+    expect(phonePx).toBeGreaterThanOrEqual(16);
+  });
+  it('the reward line is not blood: it keeps the margin style, with no drips', () => {
+    const w = start('classic');
+    w.distract(6000);
+    w.advance(60_000);
+    const p = line('.haunt-layer .haunt-line');
+    expect(p?.textContent).toBe("Good. Keep reading. I'll keep watching.");
+    expect(p?.classList.contains('haunt-blood')).toBe(false);
+    expect(p?.querySelector('.haunt-blood__drip')).toBeNull();
+    expect(p?.style.fontSize).toBe('');
+    expect(document.querySelectorAll('.haunt-blood')).toHaveLength(0);
+  });
+  it('Gentle\'s line is not blood either', () => {
+    const w = start('gentle');
+    w.setSignal('away');
+    const p = line('.haunt-layer .haunt-line');
+    expect(p?.textContent).toBe('The candle flickers. Somewhere, a page turns by itself.');
+    expect(p?.classList.contains('haunt-blood')).toBe(false);
+    expect(document.querySelectorAll('.haunt-blood, .haunt-blood__drip')).toHaveLength(0);
+  });
+  it('the reward line still sits beside the column on a wide screen and in a top band on a phone', () => {
+    const wide = start('classic');
+    wide.distract(6000);
+    wide.advance(60_000);
+    expect(line('.haunt-layer .haunt-line')?.classList.contains('haunt-line--band')).toBe(false);
+    wide.dispose();
+    const phone = start('classic', { width: 360 });
+    phone.distract(6000);
+    phone.advance(60_000);
+    expect(line('.haunt-layer .haunt-line')?.classList.contains('haunt-line--band')).toBe(true);
   });
 });

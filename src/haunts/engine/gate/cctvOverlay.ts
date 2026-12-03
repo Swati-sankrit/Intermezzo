@@ -11,6 +11,7 @@
 import { assetUrl } from '../ghost/assets';
 import { placeGhost, type CctvHandle, type CctvSpec, type FaceBox } from '../ghost/cctv';
 import { GHOST_IMAGE_GEOMETRY } from '../ghost/imageFit';
+import { createBloodElement } from './marginLine';
 import { parseSvgMarkup } from './svgMarkup';
 import type { TickScheduler } from './tickHost';
 
@@ -98,10 +99,14 @@ export function createCctv(deps: CctvDeps, spec: CctvSpec): Cctv {
   const time = doc.createElement('p');
   time.className = 'haunt-cctv__time';
   root.appendChild(time);
-  const caption = doc.createElement('p');
-  caption.className = 'haunt-cctv__caption';
-  caption.textContent = spec.caption;
-  root.appendChild(caption);
+  // The caption is blood text too, with the same bleed-in, drips and fade, and it lasts as long as the picture.
+  root.appendChild(
+    createBloodElement(doc, spec.caption, {
+      viewportPx: hasSize ? stage.width : (doc.defaultView?.innerWidth ?? 0),
+      durationMs: spec.durationMs,
+      className: 'haunt-blood haunt-cctv__caption',
+    }),
+  );
   parent.appendChild(root);
 
   let timer: unknown = null;

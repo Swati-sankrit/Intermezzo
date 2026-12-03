@@ -10,7 +10,8 @@ The ghost becomes aware of the reader. What greets the reader on return escalate
 - **Step**: the ladder position, 0 to 4. Counted per reading session (the life of the haunt engine), not per chapter. Ghost distance stays per chapter.
 - **Rung**: what one step does in one mode (table below).
 - **Focus reward**: 60 s of continuous `present` (15 s with `?demo=1`) drops the step by one.
-- **Margin line**: one short line in the margin, Cormorant Garamond, colour `--text` with a faint blood-red glow (a `text-shadow`), never red text.
+- **Margin line**: the focus-reward line and Gentle's line: one short line in the margin, Cormorant Garamond, colour `--text` with a faint blood-red glow (a `text-shadow`), never red text.
+- **Blood line** (style change): the ghost's escalation lines on return and the Behind You caption: Nosifer (@fontsource/nosifer, OFL-1.1), about 3.5rem on desktop and smaller on a phone, centred, at most 3 lines, `--blood` (#cf1b27, 3.44:1 on `--bg`) with `--blood-shadow`. It bleeds in from the top with a few drips, holds, then fades, inside the Return_Moment. Reduced motion: no drips, no reveal, a slow fade.
 - **Eligible (Behind You)**: camera on, the reader opted in, mode not Gentle, a camera preview source available.
 
 ## Requirements

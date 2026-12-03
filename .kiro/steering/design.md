@@ -23,7 +23,11 @@ Never hard-code colours in components. Every text colour must meet WCAG AA
 ## Type
 
 - Reading text: Literata (designed for long reading). Headings and titles:
-  Cormorant Garamond. Interface labels: the system UI font.
+  Cormorant Garamond. Interface labels: the system UI font. One exception: the
+  ghost's escalation lines on return (and the Behind You caption) use Nosifer,
+  bundled with @fontsource/nosifer (OFL), as large blood-red text in `--blood`
+  with `--blood-shadow` (3:1 or more against `--bg`, large text). The reward
+  line and Gentle's line stay in the margin style.
 - Bundle fonts with @fontsource packages (OFL licence). Do not load them from
   Google Fonts or any other third-party server.
 - Reading size 1.25rem on desktop, 1.125rem on small screens, line height 1.7,

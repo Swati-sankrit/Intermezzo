@@ -139,8 +139,9 @@
 }
 
 /*
- * The awareness ladder (the-watcher). Margin lines use the warm paper colour (--text) with a faint
- * blood-red glow (a text-shadow), never red text. Ink, edge and line effects fade in and out with
+ * The awareness ladder (the-watcher). The reward line and Gentle's line sit in the margin in the warm paper
+ * colour (--text) with a faint blood-red glow (a text-shadow), never red text. The ghost's escalation lines
+ * on return are the blood style further down. Ink, edge and line effects fade in and out with
  * opacity keyframes; under reduced motion only the edge effect changes (it loses its movement).
  * None of them is placed over the reading column: lines sit beside it or in a band at the top edge,
  * and the ink and edge shapes stay inside the outer 12% of each side.
@@ -165,13 +166,6 @@
   left: 0;
   right: 0;
 }
-.haunt-stage .haunt-overlay > .haunt-line {
-  position: absolute;
-  top: 40%;
-}
-.haunt-stage .haunt-overlay > .haunt-line[data-spot] {
-  left: 0;
-}
 /* A phone has no room beside the column: the line goes to a band at the top edge. */
 .haunt-stage .haunt-line.haunt-line--band {
   position: fixed;
@@ -186,25 +180,12 @@
 .haunt-overlay[data-overlay-kind='line'] {
   z-index: 2;
 }
-.haunt-overlay[data-overlay-kind='line'] > .haunt-line {
-  animation: haunt-line-fade 2400ms ease-in-out both;
-}
 .haunt-overlay[data-overlay-kind='ink'] > svg {
   animation: haunt-ink-fade var(--ink-ms, 2400ms) ease-in-out both;
 }
 .haunt-overlay[data-overlay-kind='edge'] > svg {
   transform-origin: 50% 50%;
   animation: haunt-edge-warp 2000ms ease-in-out both;
-}
-@keyframes haunt-line-fade {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  25%,
-  75% {
-    opacity: 1;
-  }
 }
 @keyframes haunt-ink-fade {
   0%,
@@ -300,20 +281,116 @@
   font-size: 0.875rem;
   color: var(--text-dim);
 }
-.haunt-stage .haunt-cctv__caption {
+
+/*
+ * Blood text (the-watcher): the ghost's escalation lines on return, and the Behind You caption. Nosifer
+ * (bundled by @fontsource/nosifer), large and centred, blood red with a dark red-black shadow. The text bleeds
+ * in from the top down with a few drips, holds, then fades, all inside the Return_Moment: one reveal and one
+ * fade, nothing flashes. Font size is set inline by the gate (3.5rem at most, smaller on a phone) so the text
+ * stays within 3 lines. Under reduced motion there is no reveal and no drip, only a slow fade.
+ */
+.haunt-overlay[data-overlay-kind='line'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.haunt-stage .haunt-blood {
+  position: relative;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 1rem 1.2em;
+  box-sizing: border-box;
+  text-align: center;
+  font-family: 'Nosifer', 'Cormorant Garamond', Georgia, serif;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--blood);
+  text-shadow:
+    0 0.05em 0.04em var(--blood-shadow),
+    0 0 0.4em var(--blood-shadow);
+  overflow-wrap: anywhere;
+  /* The reveal runs from the top down and leaves room below for the drips. */
+  clip-path: inset(0 0 -3em 0);
+  animation: haunt-blood-in-out var(--blood-ms, 2400ms) ease-in-out both;
+}
+.haunt-stage .haunt-cctv__caption.haunt-blood {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 12%;
-  margin: 0;
-  padding: 0 1rem;
-  text-align: center;
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 1.75rem;
-  font-weight: 500;
-  font-style: italic;
-  color: var(--text);
-  text-shadow:
-    0 0 0.7em var(--ink-glow),
-    0 0 0.15em var(--shadow);
+  bottom: 8%;
+}
+.haunt-stage .haunt-blood__drip {
+  position: absolute;
+  top: calc(100% - 1.5em);
+  width: 0.14em;
+  height: 1.4em;
+  border-radius: 0 0 0.1em 0.1em;
+  background: var(--blood);
+  transform-origin: 50% 0;
+  animation: haunt-blood-drip 1400ms ease-in both;
+}
+.haunt-stage .haunt-blood__drip:nth-of-type(1) {
+  left: 14%;
+  animation-delay: 450ms;
+}
+.haunt-stage .haunt-blood__drip:nth-of-type(2) {
+  left: 36%;
+  height: 1.8em;
+  animation-delay: 650ms;
+}
+.haunt-stage .haunt-blood__drip:nth-of-type(3) {
+  left: 61%;
+  animation-delay: 550ms;
+}
+.haunt-stage .haunt-blood__drip:nth-of-type(4) {
+  left: 83%;
+  height: 1.6em;
+  animation-delay: 750ms;
+}
+@keyframes haunt-blood-in-out {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    opacity: 1;
+  }
+  28% {
+    clip-path: inset(0 0 -3em 0);
+    opacity: 1;
+  }
+  74% {
+    clip-path: inset(0 0 -3em 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0 -3em 0);
+    opacity: 0;
+  }
+}
+@keyframes haunt-blood-drip {
+  0% {
+    transform: scaleY(0);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+@keyframes haunt-blood-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  35%,
+  70% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .haunt-stage .haunt-blood {
+    clip-path: none;
+    animation: haunt-blood-fade var(--blood-ms, 2400ms) ease-in-out both;
+  }
+  .haunt-stage .haunt-blood__drip {
+    display: none;
+    animation: none;
+  }
 }

@@ -122,3 +122,17 @@ describe('theme contrast (WCAG AA, 4.5:1)', () => {
     }
   }
 });
+
+// the-watcher: the ghost's escalation lines are large text (3.5rem at most, never under 16 px bold-equivalent
+// in the Nosifer weight), so the large-text minimum of 3:1 applies, against every background the text can sit on.
+describe('blood text contrast (WCAG AA large text, 3:1)', () => {
+  for (const bg of BACKGROUNDS) {
+    it(`--blood on --${bg} is at least 3:1`, () => {
+      expect(contrastRatio(get('blood'), get(bg))).toBeGreaterThanOrEqual(3);
+    });
+  }
+  it('the shadow is darker than the text and darker than the page', () => {
+    expect(contrastRatio(get('blood-shadow'), get('bg'))).toBeLessThan(contrastRatio(get('blood'), get('bg')));
+    expect(contrastRatio(get('blood'), get('blood-shadow'))).toBeGreaterThanOrEqual(3);
+  });
+});

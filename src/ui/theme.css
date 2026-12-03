@@ -10,6 +10,9 @@
   /* Blood-red ink for the awareness ladder: a faint glow and the margin wash, never text colour. */
   --ink-red: #a3231a;
   --ink-glow: color-mix(in srgb, var(--ink-red) 65%, transparent);
+  /* The ghost's escalation lines on return: blood red with a dark red-black shadow. 3.44:1 on --bg (large text needs 3:1). */
+  --blood: #cf1b27;
+  --blood-shadow: #1a0204;
   --bg-veil: color-mix(in srgb, var(--bg) 88%, transparent);
   --darkness: #0d0b0a;
   --candle-amber: #e0a64a;

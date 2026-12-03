@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { inkMarkup } from '../../awareBleed';
 import { edgeMarkup } from '../../awareDistort';
 import { createLadderTracker } from '../engineLadder';
-import { MIN_SIDE_PX, planLineSpot } from '../gate/marginLine';
+import { behindYouLine, LINES } from '../ghost/ladder';
+import {
+  BLOOD_EM_PER_CHAR, BLOOD_MAX_LINES, BLOOD_MAX_PX, BLOOD_MIN_PX, bloodFontPx, MIN_SIDE_PX, planLineSpot,
+} from '../gate/marginLine';
 import { createFakeTime } from './fakes';
 
 describe('planLineSpot', () => {
@@ -89,7 +92,7 @@ describe('margin line style', () => {
   });
   it('the ink and edge effects animate opacity or a small scale only, and the warp loses its movement under reduced motion', () => {
     expect(css).toMatch(/@keyframes haunt-edge-fade/);
-    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    const reduced = css.split('@media (prefers-reduced-motion: reduce)').filter((b) => b.includes("data-overlay-kind='edge'")).join('');
     expect(reduced).toMatch(/data-overlay-kind='edge'\] > svg\s*{[^}]*haunt-edge-fade[^}]*transform:\s*none/);
   });
 });
@@ -138,5 +141,108 @@ describe('the focus timer', () => {
     t.startFocus('gentle');
     scheduler.advance(100_000);
     expect(rewards).toEqual([]);
+  });
+});
+
+describe('blood text style', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/ui/HauntStage.css'), 'utf8');
+  const theme = readFileSync(resolve(process.cwd(), 'src/ui/theme.css'), 'utf8');
+  const block = (selector: string, from = 0): string => {
+    const start = css.indexOf(`${selector} {`, from);
+    expect(start, selector).toBeGreaterThanOrEqual(0);
+    return css.slice(start, css.indexOf('}', start));
+  };
+  it('uses Nosifer, large and centred, in blood red with a dark red-black shadow, from theme variables', () => {
+    const rule = block('.haunt-stage .haunt-blood');
+    expect(rule).toMatch(/font-family:\s*'Nosifer'/);
+    expect(rule).toMatch(/\bcolor:\s*var\(--blood\);/);
+    expect(rule).toMatch(/text-align:\s*center/);
+    expect(rule).toMatch(/text-shadow:[^;]*var\(--blood-shadow\)/);
+    expect(theme).toMatch(/--blood:\s*#[0-9a-f]{6};/i);
+    expect(theme).toMatch(/--blood-shadow:\s*#[0-9a-f]{6};/i);
+  });
+  it('the blood rule comes after the margin-line rule, so it wins for the escalation lines only', () => {
+    expect(css.indexOf('.haunt-stage .haunt-blood {')).toBeGreaterThan(css.indexOf('.haunt-stage .haunt-line {'));
+    // The reward and Gentle lines have no haunt-blood class (checked in the integration test), so the margin rule keeps them.
+    expect(block('.haunt-stage .haunt-line')).toMatch(/\bcolor:\s*var\(--text\);/);
+  });
+  it('reveals from the top down, with drips, once: no infinite or repeating animation, so nothing flashes', () => {
+    const rule = block('.haunt-stage .haunt-blood');
+    expect(rule).toMatch(/animation:\s*haunt-blood-in-out/);
+    expect(rule).toMatch(/clip-path:/);
+    const keyframes = css.slice(css.indexOf('@keyframes haunt-blood-in-out'), css.indexOf('@keyframes haunt-blood-drip'));
+    expect(keyframes).toMatch(/clip-path:\s*inset\(0 0 100% 0\)/);
+    for (const name of ['.haunt-stage .haunt-blood', '.haunt-stage .haunt-blood__drip']) {
+      expect(block(name)).not.toMatch(/infinite/);
+    }
+    expect(css.slice(css.indexOf('/* Blood text'))).not.toMatch(/infinite/);
+  });
+  it('under reduced motion: no drips, no reveal, only a slow fade of the same text', () => {
+    const reduced = css.split('@media (prefers-reduced-motion: reduce)').filter((b) => b.includes('haunt-blood')).join('');
+    expect(reduced).toMatch(/\.haunt-blood\s*{[^}]*clip-path:\s*none/);
+    expect(reduced).toMatch(/\.haunt-blood\s*{[^}]*animation:\s*haunt-blood-fade/);
+    expect(reduced).toMatch(/\.haunt-blood__drip\s*{[^}]*display:\s*none/);
+    expect(reduced).toMatch(/\.haunt-blood__drip\s*{[^}]*animation:\s*none/);
+    const fade = css.slice(css.indexOf('@keyframes haunt-blood-fade'));
+    expect(fade.slice(0, fade.indexOf('@media'))).not.toMatch(/transform|clip-path/);
+  });
+});
+
+describe('bloodFontPx', () => {
+  // The escalation lines and the Behind You captions, with the longest and a one-word name.
+  const names = ['Ada', 'Bartholomew-Alexander', 'Mina Okonkwo-Fitzgerald', 'X'.repeat(40)];
+  const texts = [
+    LINES.hello, LINES.keepCount, LINES.seeYou, LINES.slow, LINES.noName,
+    ...names.map((n) => behindYouLine(n)),
+  ];
+  /** Greedy wrap at `emPerChar` of the font size, breaking inside a word that is longer than a line. */
+  function lineCount(text: string, px: number, widthPx: number): number {
+    const cap = Math.max(1, Math.floor((widthPx - 32) / (px * BLOOD_EM_PER_CHAR)));
+    let lines = 1;
+    let used = 0;
+    for (const word of text.split(' ')) {
+      let rest = word.length;
+      if (used > 0 && used + 1 + rest <= cap) {
+        used += 1 + rest;
+        continue;
+      }
+      if (used > 0) {
+        lines += 1;
+        used = 0;
+      }
+      while (rest > cap) {
+        rest -= cap;
+        lines += 1;
+      }
+      used = rest;
+    }
+    return lines;
+  }
+  it('is at most 3.5rem, at least 16 px, and never grows when the text gets longer or the screen narrower', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 120 }), fc.integer({ min: 1, max: 80 }), fc.integer({ min: 320, max: 3000 }), (chars, extra, vw) => {
+        const px = bloodFontPx(chars, vw);
+        expect(px).toBeGreaterThanOrEqual(BLOOD_MIN_PX);
+        expect(px).toBeLessThanOrEqual(BLOOD_MAX_PX);
+        expect(bloodFontPx(chars + extra, vw)).toBeLessThanOrEqual(px);
+        expect(bloodFontPx(chars, Math.max(320, vw - extra))).toBeLessThanOrEqual(px);
+      }),
+      { numRuns: 400 },
+    );
+  });
+  it('keeps every ghost line and caption within 3 lines at every width from 360 px up', () => {
+    const tooMany: string[] = [];
+    for (let vw = 360; vw <= 2560; vw += 8) {
+      for (const text of texts) {
+        const lines = lineCount(text, bloodFontPx(text.length, vw), vw);
+        if (lines > BLOOD_MAX_LINES) tooMany.push(`${vw}px ${lines} lines: ${text}`);
+      }
+    }
+    expect(tooMany).toEqual([]);
+  });
+  it('is 3.5rem for the longest ghost line on a desktop screen, and smaller on a phone', () => {
+    expect(bloodFontPx(LINES.hello.length, 1440)).toBe(56);
+    expect(bloodFontPx(LINES.slow.length, 1440)).toBeGreaterThanOrEqual(48);
+    expect(bloodFontPx(LINES.slow.length, 360)).toBeLessThan(24);
   });
 });

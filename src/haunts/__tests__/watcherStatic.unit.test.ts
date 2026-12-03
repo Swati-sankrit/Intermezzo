@@ -132,3 +132,18 @@ describe('the camera indicator stays visible', () => {
     expect(stage).not.toMatch(/\.reader__bar|\.haunt-control|top-bar-select/);
   });
 });
+
+describe('the blood font is bundled, not linked', () => {
+  const read = (p: string): string => readFileSync(resolve(SRC, '..', p), 'utf8');
+  it('@fontsource/nosifer is a dependency, imported at the Latin 400 weight, with an OFL licence', () => {
+    expect(read('package.json')).toMatch(/"@fontsource\/nosifer":/);
+    expect(read('src/main.tsx')).toMatch(/import '@fontsource\/nosifer\/latin-400\.css'/);
+    expect(read('node_modules/@fontsource/nosifer/package.json')).toMatch(/"license":\s*"OFL-1\.1"/);
+    expect(read('README.md')).toMatch(/@fontsource\/nosifer \| Nosifer .*OFL-1\.1/);
+  });
+  it('no page or stylesheet loads a font from a third-party server', () => {
+    for (const f of ['index.html', 'src/index.css', 'src/ui/HauntStage.css', 'src/ui/theme.css', 'src/main.tsx']) {
+      expect(read(f), f).not.toMatch(/fonts\.googleapis|fonts\.gstatic|use\.typekit|cdn\./i);
+    }
+  });
+});

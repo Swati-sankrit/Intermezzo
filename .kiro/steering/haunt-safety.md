@@ -93,8 +93,11 @@ These rules apply to every haunt, sound, and animation, in every haunt mode.
   fades in one quiet margin line. This is the one line shown outside a return
   moment. It has no sound and no movement.
 - Every rung stays inside the return moment (at most 3 s) and ends at once on
-  a new look-away. Margin lines use `--text` with a faint blood-red glow, never
-  red text, and never sit over the active paragraph. The ink bleed is a slow
+  a new look-away. The reward line and Gentle's line are margin lines in `--text`
+  with a faint blood-red glow, never red text, never over the active paragraph.
+  The ghost's escalation lines are large blood-red text (Nosifer) that may cover
+  the page only inside the return moment: one reveal, one fade, no flashing, and
+  only a slow fade under reduced motion. The ink bleed is a slow
   wash at the page edges, never gore and never a full-screen red.
 
 ## Penance and breaks

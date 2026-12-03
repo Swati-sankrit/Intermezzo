@@ -13,7 +13,7 @@ import type { TickScheduler } from './tickHost';
 import { buildGhostPicture } from './ghostPicture';
 import { overlayZoom } from '../ghost/imageFit';
 import { parseSvgMarkup } from './svgMarkup';
-import { createLineElement, planLineSpot, regionWidths } from './marginLine';
+import { createBloodElement } from './marginLine';
 import { createCctv } from './cctvOverlay';
 
 export interface ReturnVisualDeps {
@@ -50,6 +50,8 @@ function unit(n: number): number {
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 }
 
+/** How long an escalation line stays: the rung's effect time (see `rungPlan.ts`). */
+const LINE_MS = 2400;
 const NOOP_LAYER: VisualLayer = {
   setMarkup: () => {},
   setImage: () => {},
@@ -106,21 +108,12 @@ function createOverlay(kind: OverlayKind, deps: ReturnVisualDeps, isEnded: () =>
     },
     setLine(text) {
       if (removed || isEnded()) return;
-      // A band at the top edge, or beside the column when a side region has room. Never over the column.
-      const w = regionWidths(root);
-      const spot = planLineSpot(w.left, w.right);
-      const p = createLineElement(doc, text, spot !== 'band');
-      if (spot !== 'band') {
-        // Beside the column: the same left edge and width as the side region it sits in.
-        p.setAttribute('data-spot', spot);
-        const region = root.querySelectorAll<HTMLElement>('.haunt-stage__region')[spot === 'left' ? 0 : 1];
-        const r = region?.getBoundingClientRect();
-        if (r !== undefined) {
-          p.style.left = `${r.left - root.getBoundingClientRect().left}px`;
-          p.style.width = `${r.width}px`;
-        }
-      }
-      el.replaceChildren(p);
+      // The ghost's escalation line: large, centred, blood red. It may cover the page, because an overlay exists
+      // only inside a Return_Moment (at most 3 s) and is removed with it.
+      const viewport = root.getBoundingClientRect().width || (doc.defaultView?.innerWidth ?? 0);
+      el.replaceChildren(
+        createBloodElement(doc, text, { viewportPx: viewport, durationMs: LINE_MS, className: 'haunt-line haunt-blood' }),
+      );
     },
     setSweep: () => {}, // Overlays never move: a sweep request is ignored.
     setLabel(text) {

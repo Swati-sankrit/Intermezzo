@@ -55,6 +55,11 @@ describe('the picture', () => {
   it('shows the caption as plain text, a faint timestamp, and a ghost image from the app\'s own origin', () => {
     const r = rig();
     expect(r.q('.haunt-cctv__caption').textContent).toBe("Ada… don't turn around.");
+    const cap = r.q<HTMLElement>('.haunt-cctv__caption');
+    expect(cap.classList.contains('haunt-blood')).toBe(true); // the Behind You caption is blood text
+    expect(cap.querySelectorAll('.haunt-blood__drip').length).toBeGreaterThanOrEqual(3);
+    expect(cap.style.getPropertyValue('--blood-ms')).toBe('2500ms'); // as long as the picture
+    expect(parseFloat(cap.style.fontSize)).toBeLessThanOrEqual(56);
     expect(r.q('.haunt-cctv__time').textContent).toBe('CAM 01  03:04:05');
     expect(clockText(new Date(2026, 5, 6, 23, 9, 7))).toBe('CAM 01  23:09:07');
     const src = r.q<HTMLImageElement>('.haunt-cctv__ghost img').getAttribute('src');
