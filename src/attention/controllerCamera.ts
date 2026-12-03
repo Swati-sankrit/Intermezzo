@@ -17,6 +17,7 @@ import {
 import { initialDecisionState, stepDecision } from './decision';
 import { initialFallbackState } from './fallback';
 import { initialNoticeGate, raiseNotice } from './notices';
+import { createPreview } from './preview';
 import { canStartDetection } from './rateGate';
 import { createRetainedHandle } from './retainedHandle';
 import type { CameraHandle, Detector, NoticeKind, PoseReading } from './types';
@@ -78,7 +79,7 @@ export function createCameraPath(deps: CameraPathDeps): CameraPath {
       fallBack('detector-failed');
       return;
     }
-    setLatest({ faceFound: reading.faceFound, yaw: reading.yaw, pitch: reading.pitch });
+    setLatest({ faceFound: reading.faceFound, yaw: reading.yaw, pitch: reading.pitch, box: reading.box ?? null });
     feed();
     schedule(s);
   }
@@ -178,8 +179,10 @@ export function createCameraPath(deps: CameraPathDeps): CameraPath {
     }
   }
 
+  const preview = createPreview({ video: () => session?.handle.video ?? null, box: () => latest.box ?? null });
   return {
     open,
+    preview,
     heartbeat() {
       if (session !== null) feed();
     },

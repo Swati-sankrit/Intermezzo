@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: HauntSettings = {
   mode: DEFAULT_MODE,
   noticeSeen: false,
   headphonesTipSeen: false,
+  behindYou: false,
 };
 
 export const KEYS = {
@@ -23,6 +24,7 @@ export const KEYS = {
   gentleLegacy: 'rod_haunt_gentle',
   noticeSeen: 'rod_safety_notice_seen',
   headphonesTipSeen: 'rod_headphones_tip_seen',
+  behindYou: 'rod_behind_you',
   volumeCap: 'rod_volume_cap',
 } as const;
 
@@ -39,6 +41,7 @@ export function parseSettings(read: (key: string) => string | null): HauntSettin
     mode: resolveMode(read(KEYS.mode), read(KEYS.gentleLegacy)),
     noticeSeen: parseBool(read(KEYS.noticeSeen), DEFAULT_SETTINGS.noticeSeen),
     headphonesTipSeen: parseBool(read(KEYS.headphonesTipSeen), DEFAULT_SETTINGS.headphonesTipSeen),
+    behindYou: parseBool(read(KEYS.behindYou), DEFAULT_SETTINGS.behindYou),
   };
 }
 
@@ -49,6 +52,7 @@ export function serializeSettings(s: HauntSettings): Record<string, string> {
     [KEYS.mode]: s.mode,
     [KEYS.noticeSeen]: String(s.noticeSeen),
     [KEYS.headphonesTipSeen]: String(s.headphonesTipSeen),
+    [KEYS.behindYou]: String(s.behindYou),
   };
 }
 
@@ -79,12 +83,14 @@ export function createSettingsStore(storage: StorageLike | null): SettingsStore 
         mode: patch.mode ?? current.mode,
         noticeSeen: patch.noticeSeen ?? current.noticeSeen,
         headphonesTipSeen: patch.headphonesTipSeen ?? current.headphonesTipSeen,
+        behindYou: patch.behindYou ?? current.behindYou,
       };
       if (
         next.sound === current.sound &&
         next.mode === current.mode &&
         next.noticeSeen === current.noticeSeen &&
-        next.headphonesTipSeen === current.headphonesTipSeen
+        next.headphonesTipSeen === current.headphonesTipSeen &&
+        next.behindYou === current.behindYou
       ) {
         return storage !== null;
       }

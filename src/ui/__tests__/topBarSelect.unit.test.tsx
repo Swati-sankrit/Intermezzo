@@ -35,6 +35,7 @@ function stubAttention(initial: Partial<AttentionStatus> = {}) {
     },
     openCamera: async () => undefined, chooseCamera: noop, setCameraOn: async () => undefined,
     startCalibration: noop, cancelCalibration: noop, setDebounce: noop,
+    getPreview: () => ({ isOn: () => false, draw: () => null }),
   };
   setAttentionForTests(api);
   return (next: Partial<AttentionStatus>) => {

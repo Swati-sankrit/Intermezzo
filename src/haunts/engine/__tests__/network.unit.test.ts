@@ -25,7 +25,7 @@ import { createSettingsStore, KEYS } from '../settings';
 import type { AttentionSignalLike } from '../types';
 import { createFakeAudioContextFactory, createFakeMatchMedia, createFakeTime } from './fakes';
 
-const ALLOWED_KEYS: readonly string[] = [KEYS.sound, KEYS.mode, KEYS.headphonesTipSeen, KEYS.noticeSeen, KEYS.volumeCap];
+const ALLOWED_KEYS: readonly string[] = [KEYS.sound, KEYS.mode, KEYS.headphonesTipSeen, KEYS.behindYou, KEYS.noticeSeen, KEYS.volumeCap];
 
 interface Spies {
   /** One entry per forbidden call, e.g. `fetch`, `WebSocket`, `getUserMedia`. */

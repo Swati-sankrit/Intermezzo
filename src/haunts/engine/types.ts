@@ -103,6 +103,11 @@ export interface VisualLayer {
   setSweep(periodMs: number | null): void;
   /** Screen-reader label. Without it the layer is hidden from assistive technology. */
   setLabel(text: string): void;
+  /**
+   * Shows one short line of text in the margin (replacing the layer's content): beside the column when a side
+   * region has room, otherwise in a band at the top edge. Plain text only. Never over the active paragraph.
+   */
+  setLine(text: string): void;
   remove(): void;
 }
 
@@ -171,6 +176,8 @@ export interface HauntSettings {
   readonly noticeSeen: boolean;
   /** True once the headphones tip has been shown with a saved notice. */
   readonly headphonesTipSeen: boolean;
+  /** Opt-in to Behind You: the ghost may use the reader's own camera image for a scare. Default false. */
+  readonly behindYou: boolean;
 }
 
 export interface SettingsStore {

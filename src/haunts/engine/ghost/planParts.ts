@@ -4,6 +4,7 @@
  */
 
 import type { GhostStep, ReturnPlan } from '../returnTypes';
+import { EMPTY_RUNG } from './ladder';
 
 /** Longest Return_Moment (Req 3.2, 11.4). */
 export const MAX_RETURN_MS = 3000;
@@ -37,6 +38,8 @@ export const EMPTY_PLAN: ReturnPlan = Object.freeze({
   ghostLingerMs: 0,
   falseCalmMs: null,
   jumpscare: null,
+  rung: EMPTY_RUNG,
+  behindYou: null,
   glitch: null,
   fade: null,
   shake: null,

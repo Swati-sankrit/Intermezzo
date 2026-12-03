@@ -119,3 +119,9 @@
   margin: 0.15rem 0 0.25rem 2rem;
   font-size: 0.9rem;
 }
+
+.notice__tagline {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.25rem;
+  font-style: italic;
+}

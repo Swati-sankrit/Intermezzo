@@ -1,9 +1,10 @@
-// Feature: ghost-dread, Property 11: A Jumpscare is planned exactly when the mode is scary and awayMs >= 5000
+// Feature: ghost-dread, Property 11: A return qualifies exactly when the mode is scary and awayMs >= 5000; the rung decides the Jumpscare
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { planReturn, type ReturnInput } from '../returnPlanner';
 import type { HauntMode } from '../mode';
-import { plannerInputArb, plannerModeArb, refAway, refScares } from './plannerReference';
+import { EMPTY_RUNG } from '../ladder';
+import { CLOSE_UP_STEP, plannerInputArb, plannerModeArb, refAway, refScares } from './plannerReference';
 
 const NUM_RUNS = 500;
 const TIMEOUT_MS = 30_000;
@@ -29,6 +30,10 @@ const highAwayArb: fc.Arbitrary<number> = fc.oneof(
   { weight: 1, arbitrary: fc.constantFrom(1e12, Number.MAX_VALUE, Infinity) },
 );
 
+/** A Distraction at the step where the mode shows its ordinary close-up (the-watcher), Behind You off. */
+const atCloseUp = (b: ReturnInput, mode: ScaryMode, away: number): ReturnInput => ({
+  ...b, mode, awayMs: away, ladderStep: CLOSE_UP_STEP[mode], behindYou: false,
+});
 /** Inputs whose sanitised `awayMs` is below 5000, in any mode, with any rolls and either motion setting. */
 export const nonQualifyingArb: fc.Arbitrary<ReturnInput> = fc
   .tuple(plannerInputArb, plannerModeArb, lowAwayArb)
@@ -37,7 +42,7 @@ export const nonQualifyingArb: fc.Arbitrary<ReturnInput> = fc
 /** Inputs in a scary mode whose sanitised `awayMs` is 5000 or more. */
 export const qualifyingArb: fc.Arbitrary<ReturnInput> = fc
   .tuple(plannerInputArb, scaryModeArb, highAwayArb)
-  .map(([b, mode, away]): ReturnInput => ({ ...b, mode, awayMs: away }));
+  .map(([b, mode, away]): ReturnInput => atCloseUp(b, mode, away));
 
 /**
  * Floors per 300 inputs. Each new floor is at least the largest value it replaces (74, the old
@@ -74,7 +79,7 @@ function coverageSample(): ReturnInput[] {
     const slot = i % 4;
     if (slot === 0) return { ...base, mode: anyMode, awayMs: 4999 };
     const mode = SCARY_MODES[(Math.floor(i / 4) * 3 + slot - 1) % 3];
-    return { ...base, mode, awayMs: slot === 1 ? 5000 : other };
+    return atCloseUp(base, mode, slot === 1 ? 5000 : other);
   });
 }
 
@@ -89,6 +94,9 @@ describe('planReturn Jumpscare decision (ghost-dread)', () => {
           const plan = planReturn({ ...input, mode });
           expect(plan.jumpscare, mode).toBeNull();
           expect(plan.qualifying, mode).toBe(false);
+          // Not a Distraction: no rung, and never Behind You, whatever the step.
+          expect(plan.rung, mode).toEqual(EMPTY_RUNG);
+          expect(plan.behindYou, mode).toBeNull();
         }
       }),
       { numRuns: NUM_RUNS },
@@ -97,7 +105,7 @@ describe('planReturn Jumpscare decision (ghost-dread)', () => {
 
   // Feature: ghost-dread, Property 11: A Jumpscare is planned exactly when the mode is scary and awayMs >= 5000
   // **Validates: Requirements 5.4, 20.3, 20.4**
-  it('Property 11: in Classic, Nightmare and Too Scary, awayMs of 5000 or more always plans a Jumpscare, whatever the rolls and motion setting', () => {
+  it('Property 11: at its close-up step, each scary mode plans a Jumpscare for awayMs of 5000 or more, whatever the rolls and motion setting', () => {
     fc.assert(
       fc.property(qualifyingArb, (input) => {
         expect(refAway(input.awayMs)).toBeGreaterThanOrEqual(5000);
@@ -114,7 +122,7 @@ describe('planReturn Jumpscare decision (ghost-dread)', () => {
 
   // Feature: ghost-dread, Property 11: A Jumpscare is planned exactly when the mode is scary and awayMs >= 5000
   // **Validates: Requirements 5.4, 20.3, 20.4**
-  it('Property 11: the same rolls scare at 5000 ms and not at 4999 ms', () => {
+  it('Property 11: at the close-up step, the same rolls scare at 5000 ms and not at 4999 ms', () => {
     fc.assert(
       fc.property(qualifyingArb, (input) => {
         expect(planReturn({ ...input, awayMs: 5000 }).jumpscare).not.toBeNull();
@@ -131,7 +139,7 @@ describe('planReturn Jumpscare decision (ghost-dread)', () => {
   it('Property 11: fixed boundary examples in each scary mode, with reduced motion off and on', () => {
     for (const mode of SCARY_MODES) {
       for (const reducedMotion of [false, true]) {
-        const input: ReturnInput = { ...fc.sample(plannerInputArb, 1)[0], mode, reducedMotion };
+        const input: ReturnInput = atCloseUp({ ...fc.sample(plannerInputArb, 1)[0], reducedMotion }, mode, 0);
         for (const awayMs of [NaN, -1, 0, 1, 4999]) {
           const plan = planReturn({ ...input, awayMs });
           expect(plan.jumpscare, `${mode} ${awayMs}`).toBeNull();

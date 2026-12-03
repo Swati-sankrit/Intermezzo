@@ -96,7 +96,7 @@ export function makeEnv(random: () => number = () => 0) {
 }
 
 
-export const CLASSIC = { mode: 'classic' as const, awayMs: 12_000, lookAwayCount: 0, reducedMotion: false };
+export const CLASSIC = { mode: 'classic' as const, awayMs: 12_000, lookAwayCount: 0, ladderStep: 4, behindYou: false, name: null, reducedMotion: false };
 export const noRetire = (): void => undefined;
 
 export function plain(plan: ReturnPlan | null): ReturnPlan {

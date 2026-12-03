@@ -274,10 +274,31 @@ describe('detectorAdapter.detect', () => {
     expect(reading.yaw).toBeCloseTo(0, 6);
   });
 
-  it('returns only faceFound, yaw and pitch', async () => {
+  it('returns only faceFound, yaw, pitch and a face box', async () => {
     withMatrix({ rows: 4, columns: 4, data: matrixLooking(0, 0, 1) });
     const d = await createDetector();
-    expect(Object.keys(d.detect(video, 10)).sort()).toEqual(['faceFound', 'pitch', 'yaw']);
+    expect(Object.keys(d.detect(video, 10)).sort()).toEqual(['box', 'faceFound', 'pitch', 'yaw']);
+  });
+
+  it('the face box is four numbers in 0..1 taken from the landmarks of the same detection, and no landmark leaves', async () => {
+    mp.result = {
+      faceLandmarks: [[{ x: 0.3, y: 0.2, z: 0.1 }, { x: 0.6, y: 0.5, z: -0.2 }, { x: 0.45, y: 0.7, z: 0 }]],
+      facialTransformationMatrixes: [{ rows: 4, columns: 4, data: matrixLooking(0, 0, 1) }],
+    };
+    const d = await createDetector();
+    const reading = d.detect(video, 10);
+    expect(Object.keys(reading.box ?? {}).sort()).toEqual(['height', 'width', 'x', 'y']);
+    expect(reading.box?.x).toBeCloseTo(0.3, 9);
+    expect(reading.box?.y).toBeCloseTo(0.2, 9);
+    expect(reading.box?.width).toBeCloseTo(0.3, 9);
+    expect(reading.box?.height).toBeCloseTo(0.5, 9);
+    expect(JSON.stringify(reading)).not.toContain('"z"');
+  });
+
+  it('there is no box when no face is found', async () => {
+    mp.result = { faceLandmarks: [] };
+    const d = await createDetector();
+    expect(d.detect(video, 10)).toEqual({ faceFound: false, yaw: 0, pitch: 0 });
   });
 });
 

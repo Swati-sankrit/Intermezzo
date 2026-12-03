@@ -797,7 +797,9 @@ describe('Property 14: real adapter and real haunts stay under the cap', () => {
 
   it('the registry has the ghost-dread layers and return effects, so the suites below run them', () => {
     expect(layers.map((h) => h.id).sort()).toEqual(['footsteps', 'ghostFigure', 'knock', 'sting']);
-    expect(effects.map((e) => e.id).sort()).toEqual(['ghostFigure', 'jumpscare']);
+    expect(effects.map((e) => e.id).sort()).toEqual([
+      'awareBleed', 'awareDarken', 'awareDistort', 'awareLine', 'behindYou', 'behindYouSound', 'ghostFigure', 'jumpscare',
+    ]);
     expect(effects.find((e) => e.id === 'jumpscare')?.jumpSound).toBe(true);
     // Every ensemble has a lead and at least one layer: all 15 layer subsets with the one lead in each of the three
     // scary modes, and the Gentle crew.

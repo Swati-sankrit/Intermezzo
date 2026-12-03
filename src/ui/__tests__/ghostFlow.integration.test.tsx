@@ -244,6 +244,18 @@ function expectChannelGone(ctx: FakeAudioContext, jump: JumpChannel): void {
   expect(ctx.connections.some((e) => e.from === jump.gain)).toBe(false);
 }
 
+/**
+ * The close-up now belongs to a ladder step (the-watcher): Classic shows it on the fourth Distraction. These
+ * are the first three, each a 6 s look-away followed by enough time for its Return_Moment to end.
+ */
+function earlierDistractions(w: World, count: number): void {
+  for (let i = 0; i < count; i++) {
+    w.setSignal('away');
+    w.advance(6000);
+    w.setSignal('present');
+    w.advance(3500);
+  }
+}
 describe('Ghost flow, Classic', () => {
   beforeEach(() => localStorage.clear());
 
@@ -272,6 +284,7 @@ describe('Ghost flow, Classic', () => {
 
   it('present after 12 s: Jumpscare overlay, then nothing left at 3000 ms and the text unchanged (Req 3.1, 3.5, 5.1, 5.13, 9.9, 2.13)', async () => {
     const w = await setup('classic');
+    earlierDistractions(w, 3);
     const before = readability(w.column);
     expect(before.text).toContain('The candle gutters');
 
@@ -313,6 +326,7 @@ describe('Ghost flow, Classic', () => {
 
   it('a new away during the Return_Moment ends it at once: overlays gone within 100 ms (Req 3.7)', async () => {
     const w = await setup('classic');
+    earlierDistractions(w, 3);
     w.setSignal('away');
     w.advance(12_000);
     const ctx = w.ctx();

@@ -6,7 +6,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { createAttention } from '../attention';
-import type { Attention, AttentionControls, AttentionSignal, AttentionStatus } from '../attention';
+import type { Attention, AttentionControls, AttentionSignal, AttentionStatus, CameraPreview } from '../attention';
 
 export type AttentionApi = Attention & AttentionControls;
 
@@ -55,6 +55,8 @@ export interface AttentionCommands {
   setIdleLimit(ms: number): void;
   /** For the temporary label and the future haunt engine. */
   subscribeSignal(cb: (s: AttentionSignal) => void): () => void;
+  /** Display-only view of the camera, for the opt-in Behind You effect. Draws nothing while the camera is off. */
+  getPreview(): CameraPreview;
 }
 
 const commands: AttentionCommands = {
@@ -62,6 +64,7 @@ const commands: AttentionCommands = {
   setCameraOn: (on) => getAttention().setCameraOn(on),
   setIdleLimit: (ms) => getAttention().setIdleLimit(ms),
   subscribeSignal: (cb) => getAttention().subscribe(cb),
+  getPreview: () => getAttention().getPreview(),
 };
 
 /** The commands without starting anything, for controls that only act on a running controller. */

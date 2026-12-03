@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { planReturn, type ReturnInput } from '../returnPlanner';
-import { CLOSE_UP, plannerInputArb, refAway, referencePlan } from './plannerReference';
+import { CLOSE_UP, CLOSE_UP_STEP, plannerInputArb, refAway, referencePlan } from './plannerReference';
 
 const NUM_RUNS = 500;
 const TIMEOUT_MS = 30_000;
@@ -25,7 +25,10 @@ interface Scenario { readonly base: ReturnInput; readonly away: number }
 
 const scenarioArb = (away: fc.Arbitrary<number>): fc.Arbitrary<Scenario> => fc.record({ base: plannerInputArb, away });
 
-const inputFor = (s: Scenario, mode: ScaryMode): ReturnInput => ({ ...s.base, mode, awayMs: s.away });
+/** Every mode on its own close-up step (the-watcher), Behind You off, so the modes can be compared. */
+const inputFor = (s: Scenario, mode: ScaryMode): ReturnInput => ({
+  ...s.base, mode, awayMs: s.away, ladderStep: CLOSE_UP_STEP[mode], behindYou: false,
+});
 const planFor = (s: Scenario, mode: ScaryMode) => planReturn(inputFor(s, mode));
 const scares = (s: Scenario, mode: ScaryMode): boolean => planFor(s, mode).jumpscare !== null;
 
@@ -67,7 +70,7 @@ export const FLOORS: Record<string, number> = {
 describe('planReturn Classic, Nightmare and Too Scary (ghost-dread)', () => {
   // Feature: ghost-dread, Property 13: A Classic Jumpscare implies one in Nightmare and Too Scary; close-ups are ordered
   // **Validates: Requirements 20.3, 20.4, 20.13**
-  it('Property 13: for the same input, a Classic Jumpscare always means a Nightmare and a Too Scary Jumpscare, and all match the reference', () => {
+  it('Property 13: with each mode on its close-up step, a Classic Jumpscare always means a Nightmare and a Too Scary Jumpscare, and all match the reference', () => {
     fc.assert(
       fc.property(generalArb, (s) => {
         const [classic, nightmare, tooScary] = SCARY_MODES.map((m) => scares(s, m));

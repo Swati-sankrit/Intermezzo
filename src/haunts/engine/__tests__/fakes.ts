@@ -246,6 +246,7 @@ export interface FakeVisualLayer extends VisualLayer {
   readonly opacities: number[];
   readonly sweeps: (number | null)[];
   readonly labels: string[];
+  readonly lines: string[];
   readonly removed: boolean;
 }
 
@@ -255,6 +256,7 @@ function createFakeLayer(side: 'left' | 'right'): FakeVisualLayer {
   const opacities: number[] = [];
   const sweeps: (number | null)[] = [];
   const labels: string[] = [];
+  const lines: string[] = [];
   let removed = false;
   return {
     side,
@@ -263,6 +265,7 @@ function createFakeLayer(side: 'left' | 'right'): FakeVisualLayer {
     opacities,
     sweeps,
     labels,
+    lines,
     get removed() {
       return removed;
     },
@@ -271,6 +274,7 @@ function createFakeLayer(side: 'left' | 'right'): FakeVisualLayer {
     setOpacity: (o) => void opacities.push(o),
     setSweep: (p) => void sweeps.push(p),
     setLabel: (text) => void labels.push(text),
+    setLine: (text) => void lines.push(text),
     remove: () => {
       removed = true;
     },
@@ -463,6 +467,7 @@ export function createFakeGate(options: FakeGateOptions = {}): FakeGate {
           glow: { setDim: () => undefined, setGutter: () => undefined },
           createLayer: createFakeLayer,
           createOverlay: () => createFakeLayer('left'),
+          createCctv: () => ({ remove: () => undefined }),
       shake: () => undefined,
           runGlitch: (spec) => ({ grantedFlickers: spec.flickers }),
         },

@@ -2,6 +2,7 @@
  * Types and constants for the camera path (controllerCamera.ts). No DOM,
  * clock, or camera access here.
  */
+import type { CameraPreview } from './preview';
 import { DEFAULT_DEBOUNCE_MS, DEFAULT_RETURN_MS, DEFAULT_THRESHOLDS } from './config';
 import type { ControllerCore, StatusStore } from './controllerState';
 import type { SignalBus } from './signalBus';
@@ -32,6 +33,8 @@ export interface CameraPathDeps {
 export interface CameraPath {
   /** Opens camera and detector in parallel. Resolves when the attempt is settled. */
   open(): Promise<void>;
+  /** Display-only view of the running camera, for the opt-in Behind You effect. Draws nothing when the camera is off. */
+  preview: CameraPreview;
   /** Sends one sample built from the latest reading. No-op outside Camera_Mode. */
   heartbeat(): void;
   /** Stops every track and closes the detector. Returns false if either threw. */

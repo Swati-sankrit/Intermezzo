@@ -14,7 +14,8 @@ These rules apply to every haunt, sound, and animation, in every haunt mode.
   top bar or in The Séance, where Too Scary is also offered.
 - Gentle: the candle dims only. No sound, no ghost, no glitch, no jumpscare.
 - Classic: a sting when the reader looks away, building footsteps, a knock at
-  12 s, and a jumpscare on every return after a look-away of at least 5 s.
+  12 s, and on return the awareness ladder (see below): a darkening, ink bleed
+  and edge distortion first, the jumpscare only from the fourth distraction.
 - Nightmare: the same, louder, with the knock at 6 s and a longer close-up.
 - Too Scary: the sting and the jumpscare at the reader's volume cap, the
   loudest building layer, the knock at 6 s, the longest close-up and a short
@@ -82,6 +83,20 @@ These rules apply to every haunt, sound, and animation, in every haunt mode.
   the reader returns.
 - Gentle mode limits haunts to level 1.
 
+## The awareness ladder ("The Watcher")
+
+- Tagline: "Stop reading, and something starts reading you."
+- A distraction is a return after a look-away of at least 5 s. The sting on
+  every look-away stays. What greets the return escalates with the number of
+  distractions in the session, up to step 4. Gentle never escalates.
+- 60 s of continuous reading (15 s with `?demo=1`) drops the step by one and
+  fades in one quiet margin line. This is the one line shown outside a return
+  moment. It has no sound and no movement.
+- Every rung stays inside the return moment (at most 3 s) and ends at once on
+  a new look-away. Margin lines use `--text` with a faint blood-red glow, never
+  red text, and never sit over the active paragraph. The ink bleed is a slow
+  wash at the page edges, never gore and never a full-screen red.
+
 ## Penance and breaks
 
 - A penance scene lasts at most 15 seconds and obeys every sound and visual
@@ -96,6 +111,12 @@ These rules apply to every haunt, sound, and animation, in every haunt mode.
 - Ask for the camera only after explaining why, in plain words.
 - Show a visible indicator whenever the camera is on.
 - Processing is on-device. No frame is stored or transmitted.
+- Exception, opt-in only: the "Behind you" return effect may show the reader's
+  own camera image on their own screen for about 2.5 s. The switch is in The
+  Séance and is off by default. It is display-only: the image is drawn to a
+  canvas only while visible, cleared when it ends, and never stored, encoded
+  or sent. The camera indicator stays visible. It is never used in Gentle or
+  with the camera off.
 - If permission is denied, fall back to tab-switch and idle detection without
   nagging.
 

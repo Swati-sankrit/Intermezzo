@@ -207,7 +207,7 @@ describe('Jump_Sound in Gentle', () => {
       gate: r.gate, effects: [jumpscare as unknown as ReturnEffect], scheduler: r.time.scheduler, warn: () => undefined,
     });
     const planned = driver.begin(
-      { mode: 'gentle' as unknown as 'classic', awayMs: 30_000, lookAwayCount: 2, calm: 0.5, rest: 0.5 },
+      { mode: 'gentle' as unknown as 'classic', awayMs: 30_000, lookAwayCount: 2, onCloseUp: true, step: 0, calm: 0.5, rest: 0.5 },
       false,
       () => undefined,
     );
@@ -330,7 +330,7 @@ describe('Jump_Sound only during a Return_Moment', () => {
 });
 
 describe('Jump_Sound through the real return controller (Task 20.4)', () => {
-  const ARGS = { mode: 'classic' as const, awayMs: 30_000, lookAwayCount: 2, calm: 0.5, rest: 0.5 };
+  const ARGS = { mode: 'classic' as const, awayMs: 30_000, lookAwayCount: 2, onCloseUp: true, step: 0, calm: 0.5, rest: 0.5 };
   async function running(): Promise<{ r: Rig; driver: ReturnType<typeof createReturnDriver>; began: number; startMs: number; durationMs: number }> {
     const r = await ready();
     const driver = createReturnDriver({

@@ -7,6 +7,7 @@
  * result object is kept beyond a single detect() call.
  */
 import { poseFromMatrix16 } from './pose';
+import { faceBoxFromLandmarks } from './previewGeometry';
 import type { Detector, PoseReading } from './types';
 
 type Vision = typeof import('@mediapipe/tasks-vision');
@@ -69,7 +70,8 @@ export async function createDetector(): Promise<Detector> {
       if (result.faceLandmarks.length === 0) return NOT_FOUND;
       const data = readMatrix4(result.facialTransformationMatrixes?.[0]);
       if (data === null) return NOT_FOUND;
-      return poseFromMatrix16(data);
+      // The face box comes from the landmarks of this same detection: no second model, nothing kept.
+      return { ...poseFromMatrix16(data), box: faceBoxFromLandmarks(result.faceLandmarks[0]) };
     },
     close(): void {
       landmarker.close();

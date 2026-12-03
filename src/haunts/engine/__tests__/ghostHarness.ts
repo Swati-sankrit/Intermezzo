@@ -34,11 +34,16 @@ export const startInfoArb: fc.Arbitrary<StartInfo> = fc.record({
   ),
 });
 
+/** The ladder step at which each mode shows its ordinary close-up (the-watcher), so these runs keep their Jumpscare. */
+export const CLOSE_UP_STEP = { classic: 4, nightmare: 3, tooScary: 2 } as const;
 /** What the engine hands the Return controller when the reader comes back. */
 export interface RetArgs {
   readonly mode: 'classic' | 'nightmare' | 'tooScary';
   readonly awayMs: number;
   readonly lookAwayCount: number;
+  /** Half the runs sit on the mode's close-up step; the others use `step`, so every rung of the ladder runs. */
+  readonly onCloseUp: boolean;
+  readonly step: number;
   /** First and every later random draw of the controller (calm, the rest). */
   readonly calm: number;
   readonly rest: number;
@@ -52,6 +57,9 @@ export const retArgsArb: fc.Arbitrary<RetArgs> = fc.record({
     { weight: 4, arbitrary: fc.constantFrom(5000, 10_000, 15_000, 30_000, 90_000) },
   ),
   lookAwayCount: fc.integer({ min: 0, max: 8 }),
+  // Three runs in four sit on the close-up step, so the Jumpscare stays as common as before the ladder.
+  onCloseUp: fc.oneof({ weight: 3, arbitrary: fc.constant(true) }, { weight: 1, arbitrary: fc.constant(false) }),
+  step: fc.integer({ min: 0, max: 4 }),
   calm: rollArb,
   rest: rollArb,
 });
@@ -104,7 +112,10 @@ export function createReturnDriver(o: ReturnDriverOptions): ReturnDriver {
       draw = 0;
       current = args;
       return controller.begin(
-        { mode: args.mode, awayMs: args.awayMs, lookAwayCount: args.lookAwayCount, reducedMotion },
+        {
+          mode: args.mode, awayMs: args.awayMs, lookAwayCount: args.lookAwayCount, reducedMotion,
+          ladderStep: args.onCloseUp ? CLOSE_UP_STEP[args.mode] : args.step, behindYou: false, name: null,
+        },
         retireAmbient,
       );
     },

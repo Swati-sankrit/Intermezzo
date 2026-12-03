@@ -2,6 +2,33 @@
 
 A privacy-first, in-browser reading app. Book content never leaves the device.
 
+> Stop reading, and something starts reading you.
+
+## Privacy
+
+- The camera is optional. Face detection runs on your device. No frame is stored or sent anywhere.
+- "Behind you" is an opt-in scare, off by default (The Séance). When it is on, your own camera image may be shown on your own screen for about 2.5 seconds, styled as black-and-white CCTV with a ghost behind you. It is display-only: the image is never saved, recorded or sent, and it is not used in Gentle mode or with the camera off.
+- Book text stays on your device. The one exception is the chapter visitor, which you must agree to first.
+
+## The Watcher
+
+> Stop reading, and something starts reading you.
+
+When you drift, the room notices. A look-away of 5 seconds or more is a distraction, and what greets you on return grows with the number of distractions in the session. 60 seconds of continuous reading earns one step back, with a quiet line in the margin. The sting on every look-away is unchanged.
+
+| Mode | 1 | 2 | 3 | 4 and up |
+|---|---|---|---|---|
+| Gentle | the candle dims, with one line | | | |
+| Classic | the page darkens | ink bleeds in from the margin | the page edges warp | close-up and sound |
+| Nightmare | ink bleeds in | the page edges warp | close-up and sound | Behind you if allowed, else the close-up |
+| Too Scary | warp and a quick bleed | Behind you if allowed, else the close-up | Behind you, then the close-up | the longest close-up |
+
+Margin lines are warm paper colour with a faint blood-red glow, never red text. Everything happens inside the 3-second return moment and ends at once on a new look-away. Under reduced motion there is no warp and no shake, only slow fades.
+
+**Behind you** (opt-in, off by default, in The Séance): for about 2.5 seconds the screen shows your own camera image as grainy black-and-white CCTV, with the ghost behind one shoulder. See Privacy above: it is shown only on your screen and never saved or sent. It needs the camera on, is never used in Gentle, and otherwise the usual close-up is used.
+
+**Filming it.** Add `?demo=1` to the address. Each look-away of 5 seconds or more advances one step, and the focus reward needs 15 seconds instead of 60.
+
 ## Try it in 60 seconds
 
 1. Open [read-or-dread.vercel.app](https://read-or-dread.vercel.app) in Chrome.

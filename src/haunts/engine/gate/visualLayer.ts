@@ -3,6 +3,7 @@ import type { VisualLayer } from '../types';
 import { planFadeIn, planFadeOut, sweepRate } from './plan';
 import { buildGhostPicture } from './ghostPicture';
 import { parseSvgMarkup } from './svgMarkup';
+import { createLineElement, MIN_SIDE_PX } from './marginLine';
 
 export interface LayerContext {
   readonly doc: Document;
@@ -85,6 +86,12 @@ export function createLayerRecord(ctx: LayerContext, key: string): LayerRecord {
       opacity = target;
       el.style.transitionDuration = `${ms}ms`;
       el.style.opacity = String(target);
+    },
+    setLine(text) {
+      if (removed) return;
+      // The layer fills its region. A region too narrow for a line (a phone) gets a band at the top edge.
+      const roomy = ctx.region.getBoundingClientRect().width >= MIN_SIDE_PX;
+      el.replaceChildren(createLineElement(ctx.doc, text, roomy));
     },
     setSweep(periodMs) {
       if (removed) return;

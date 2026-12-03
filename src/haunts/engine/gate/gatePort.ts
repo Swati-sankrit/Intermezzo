@@ -36,6 +36,7 @@ export function wrapVisual(inner: VisualOut): PortVisual {
           if (!faded || periodMs === null) layer.setSweep(periodMs);
         },
         setLabel: (text) => layer.setLabel(text),
+        setLine: (text) => layer.setLine(text),
         remove: () => layer.remove(),
       };
     },

@@ -14,7 +14,8 @@
 import { expect } from 'vitest';
 import { createGate } from '../gate/gate';
 import { createReducedMotion } from '../gate/reducedMotion';
-import type { OverlayKind, ReturnPort } from '../returnTypes';
+import type { ReturnPort } from '../returnTypes';
+import type { ScriptKind } from './gateReturnScript';
 import { KEYS } from '../settings';
 import type { AudioOut, Gate, GatePort, VisualLayer } from '../types';
 import { makeRef } from './gateCapRef';
@@ -31,7 +32,7 @@ export const FLAG_NAMES = [
 ] as const;
 export type FlagName = (typeof FLAG_NAMES)[number];
 
-const OVERLAY_FLAG: Record<OverlayKind, [FlagName, FlagName]> = {
+const OVERLAY_FLAG: Record<ScriptKind, [FlagName, FlagName]> = {
   ghost: ['inGhost', 'outGhost'], jumpscare: ['inJumpscare', 'outJumpscare'],
   'card-hand': ['inCard', 'outCard'], glitch: ['inGlitch', 'outGlitch'],
 };

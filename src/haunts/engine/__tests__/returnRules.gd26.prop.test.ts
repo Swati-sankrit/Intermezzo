@@ -16,7 +16,8 @@ import { describe, expect, it } from 'vitest';
 import { jumpHeadroom, planJumpAttack, planOverlayFade, type FadeKind } from '../gate/returnRules';
 
 const NUM_RUNS = 400;
-const COVERAGE_RUNS = 5000;
+/** 5000 runs reached every one of the five original kinds about 1000 times; nine kinds need 9000 for the same. */
+const COVERAGE_RUNS = 9000;
 
 // BEGIN-SHAPING
 /** Floors from design.md Property 26. */
@@ -26,8 +27,13 @@ const DESIGN_FLOORS: Readonly<Record<FadeKind, number>> = {
   glitch: 500,
   evidence: 500,
   card: 300,
+  // The awareness ladder's overlays (the-watcher): slow fades under reduced motion.
+  ink: 1000,
+  edge: 1000,
+  line: 1000,
+  cctv: 1000,
 };
-const KINDS: readonly FadeKind[] = ['ghost', 'jumpscare', 'glitch', 'evidence', 'card'];
+const KINDS: readonly FadeKind[] = ['ghost', 'jumpscare', 'glitch', 'evidence', 'card', 'ink', 'edge', 'line', 'cctv'];
 /** Design wording for the jump attack: at least 20 ms, at least 300 ms under reduced motion. */
 const ATTACK_MIN = 20;
 const ATTACK_MIN_REDUCED = 300;

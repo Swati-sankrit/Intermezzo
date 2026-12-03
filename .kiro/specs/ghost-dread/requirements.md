@@ -32,7 +32,7 @@ Assumptions:
 - **Too_Scary**: The fourth Haunt_Mode: loudest and longest scares, at the Volume_Cap (Requirement 20).
 - **Sting**: A short section of `public/sounds/jumpscare.m4a`, distinct from the Jump_Sound section, played when a Look_Away starts (Requirement 20). It is not a Jump_Sound.
 - **Too_Scary_Warning**: The one-line, non-blocking, dismissible message shown when the reader picks Too_Scary.
-- **Scare_Threshold**: An Away_Duration of 5000 ms. A return at or above it plans the Jumpscare in Classic, Nightmare and Too_Scary.
+- **Scare_Threshold**: An Away_Duration of 5000 ms. A return at or above it is a Distraction and takes one Ladder_Step. [Amended by Requirement 23: it no longer plans a Jumpscare by itself.]
 - **Gentle**: The Haunt_Mode that limits haunts to Haunt_Level 1, with no Ghost, no Glitch, no Jumpscare and no Spoiler_Threat.
 - **Classic**: The default Haunt_Mode, with a Ghost, Glitch, Jumpscares at the Classic frequency, and a Spoiler_Threat that never becomes fully legible.
 - **Nightmare**: The Haunt_Mode with a Ghost, Glitch, more frequent Jumpscares, and a Spoiler_Threat that a very long absence can reveal.
@@ -506,3 +506,18 @@ For the Return_Planner, criteria 1 to 3 are now covered by the Scare_Threshold o
 20. THE Return_Planner SHALL keep the ghost step, False_Calm, Glitch, Spoiler_Threat and Evidence_Message logic unchanged; none read the jump roll, and the False_Calm, Glitch start and ambient fade follow the Jumpscare decision of criterion 3.
 21. WHEN the Safety_Notice is shown, THE Safety_Notice SHALL offer Too_Scary as a fourth Haunt_Mode choice beside Gentle, Classic and Nightmare, with Classic still preselected and a description of at most 120 characters, and SHALL show the Too_Scary_Warning text with that choice (it needs no dismiss control there); this amends Requirement 8 criteria 1 and 3 and Requirement 10 criterion 4.
 22. WHEN a Jump_Sound starts, THE Safety_Gate SHALL silence every ambient layer at the same moment so that the Jump_Sound reaches the Volume_Cap within its attack, and the combined gain SHALL never exceed the Volume_Cap.
+
+### Requirement 23: The awareness ladder replaces "a jumpscare on every return" (the-watcher)
+
+**User Story:** As a reader who keeps drifting, I want the room to notice and escalate step by step, so that the first scares are gentle and the close-up is earned.
+
+Tagline: "Stop reading, and something starts reading you." Full rung table: `.kiro/specs/the-watcher/requirements.md`.
+
+#### Acceptance Criteria
+
+1. THE Sting on every Look_Away in Classic, Nightmare and Too_Scary SHALL stay as in Requirement 20.
+2. A Distraction is a return after an Away_Duration of at least the Scare_Threshold. Each Distraction SHALL raise the Ladder_Step by one, up to 4, counted per reading session. This amends Requirement 20 criteria 3 and 4 and Requirement 5 criterion 1: the Return_Planner plans a Jumpscare only when the rung for the mode and Ladder_Step includes the close-up, and never in Gentle.
+3. Classic SHALL show a darkening (step 1), an ink bleed (step 2), edge distortion (step 3) and the close-up with the Jump_Sound (step 4 and above). Nightmare SHALL show the bleed, distortion, the close-up with the Jump_Sound, then Behind You when eligible. Too_Scary SHALL follow the table in the-watcher requirements 2.
+4. 60 s of continuous `present` (15 s with `?demo=1`) SHALL drop the Ladder_Step by one, never below 0.
+5. THE Return_Planner SHALL stay pure and take the rung as input. FOR ALL inputs the Ladder_Step SHALL stay within its mode's maximum, rise by at most one per Distraction, and never rise in Gentle. The planner reference model of Properties 8 and 9 is the rung table.
+6. Every rung SHALL end within the 3000 ms Return_Moment, end at once on a new Look_Away, keep the Requirement 19 limits, and replace movement with slow fades under Reduced_Motion.

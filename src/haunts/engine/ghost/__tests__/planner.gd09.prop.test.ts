@@ -53,10 +53,11 @@ const isClean = (x: number): boolean => x >= 0 && x < 1;
 /** Labels for the coverage floors, taken from the input and from what Nightmare would do with it. */
 export function gentleTags(input: ReturnInput): readonly string[] {
   const tags: string[] = [];
-  const nightmare = planReturn({ ...input, mode: 'nightmare' });
+  // Each mode at the ladder step where it shows its ordinary close-up (the-watcher), Behind You off.
+  const nightmare = planReturn({ ...input, mode: 'nightmare', ladderStep: 3, behindYou: false });
   if (nightmare.qualifying) tags.push('away:qualifying');
   if (nightmare.jumpscare !== null) tags.push('rolls:would-scare-in-nightmare');
-  if (planReturn({ ...input, mode: 'tooScary' }).jumpscare !== null) tags.push('rolls:would-scare-in-tooScary');
+  if (planReturn({ ...input, mode: 'tooScary', ladderStep: 2, behindYou: false }).jumpscare !== null) tags.push('rolls:would-scare-in-tooScary');
   if (input.reducedMotion) tags.push('reduced:on');
   const away = input.awayMs;
   if (!(Number.isFinite(away) && away >= 0) || !Object.values(input.rolls).every(isClean)) tags.push('dirty');
@@ -105,7 +106,7 @@ describe('planReturn Gentle (ghost-dread)', () => {
       for (const reducedMotion of [false, true]) {
         const input: ReturnInput = {
           mode: 'gentle', awayMs, rolls: ZERO_ROLLS, reducedMotion,
-          paragraph: 'A quiet paragraph.', lookAwayCount: 4, spoiler: null, messages: ['Hello'],
+          paragraph: 'A quiet paragraph.', lookAwayCount: 4, ladderStep: 4, behindYou: false, name: null, spoiler: null, messages: ['Hello'],
         };
         expect(planReturn(input)).toEqual(EMPTY_PLAN);
         // The same input in Nightmare does scare, so the empty plan comes from the mode alone.
@@ -142,7 +143,7 @@ describe('planReturn Gentle (ghost-dread)', () => {
         const mode = resolveMode(raw, null);
         const input: ReturnInput = {
           mode, awayMs: 60_000, rolls: ZERO_ROLLS, reducedMotion: false,
-          paragraph: 'p', lookAwayCount: 0, spoiler: null, messages: [],
+          paragraph: 'p', lookAwayCount: 0, ladderStep: 4, behindYou: false, name: null, spoiler: null, messages: [],
         };
         const plan = planReturn(input);
         if (raw === 'gentle') expect(plan).toEqual(EMPTY_PLAN);

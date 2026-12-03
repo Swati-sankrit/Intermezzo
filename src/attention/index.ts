@@ -12,3 +12,4 @@
 export { createAttention } from './controller';
 export type { Attention, AttentionControls } from './controller';
 export type { AttentionSignal, AttentionStatus } from './types';
+export type { CameraPreview, FaceBox } from './preview';

@@ -23,10 +23,22 @@ export interface ReturnDeps {
   warn(msg: string): void;
 }
 
+/** What one return needs from the engine. The ladder fields come from the awareness ladder (the-watcher). */
+export interface BeginArgs {
+  mode: HauntMode;
+  awayMs: number;
+  lookAwayCount: number;
+  reducedMotion: boolean;
+  /** The ladder step after this return's Distraction. */
+  ladderStep: number;
+  /** Behind You is allowed: camera on, opted in, not Gentle. */
+  behindYou: boolean;
+  name: string | null;
+}
 export interface ReturnController {
   /** Plans and runs one Return_Moment. Null, with no side effect, in Gentle or while one is running. */
   begin(
-    args: { mode: HauntMode; awayMs: number; lookAwayCount: number; reducedMotion: boolean },
+    args: BeginArgs,
     retireAmbient: (fadeMs: number) => void,
   ): ReturnPlan | null;
   /** Ends the running Return_Moment at once (effects end, gate state ends). No-op when none runs. */
@@ -73,7 +85,7 @@ export function createReturnController(deps: ReturnDeps): ReturnController {
     }
   }
 
-  function buildInput(args: { mode: HauntMode; awayMs: number; lookAwayCount: number; reducedMotion: boolean }): ReturnInput {
+  function buildInput(args: BeginArgs): ReturnInput {
     const rolls = {} as Record<keyof ReturnRolls, number>;
     for (const key of ROLL_KEYS) rolls[key] = deps.random();
     let paragraph = '';

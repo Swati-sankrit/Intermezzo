@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   createGate,
   createHauntEngine,
@@ -11,9 +11,12 @@ import {
   type VisualHosts,
 } from '../haunts/engine';
 import { gestureSeen } from '../haunts/engine/gate/gestureLatch';
+import { behindYouEligible, getPreviewSource } from '../haunts/engine/ghost/behindYouSource';
 import type { ReadingContext } from '../haunts/engine/returnTypes';
 import { getHauntSettingsStore } from './hauntSettingsStore';
 import { measureRegions } from './measureRegions';
+import { createRewardLine } from './rewardLine';
+import { isDemoMode } from './shell/ghostPlacement';
 import { NOOP_EVIDENCE_HOST, NOOP_SPOILER_HOST } from './readingContext';
 
 /** Same time base as attention signal timestamps (src/attention/controllerPorts.ts). */
@@ -40,7 +43,13 @@ export function useHauntEngine(
   settings: HauntSettings,
   gateRef: { current: Gate | null },
   reading: ReadingContext,
+  readerName: string | null = null,
 ): void {
+  // The name is read when a Behind You line is built, so a rename never rebuilds the engine.
+  const nameRef = useRef<string | null>(readerName);
+  useEffect(() => {
+    nameRef.current = readerName;
+  }, [readerName]);
   useEffect(() => {
     if (hosts === null) return;
     const hasWindow = typeof window !== 'undefined';
@@ -67,6 +76,11 @@ export function useHauntEngine(
     gateRef.current = gate;
     // A book is open: fetch the recorded jump sound now, so it plays without delay later.
     gate.preloadJumpSound();
+    const scheduler = {
+      setTimeout: (fn: () => void, ms: number): unknown => setTimeout(fn, ms),
+      clearTimeout: (id: unknown): void => clearTimeout(id as ReturnType<typeof setTimeout>),
+    };
+    const rewardLine = createRewardLine({ gate, scheduler, regions: measureRegions });
     const engine = createHauntEngine({
       subscribeSignal,
       haunts,
@@ -83,6 +97,14 @@ export function useHauntEngine(
       // Evidence and spoiler displays arrive with tasks 9.5 and 10.8.
       evidence: NOOP_EVIDENCE_HOST,
       spoiler: NOOP_SPOILER_HOST,
+      // The awareness ladder (the-watcher). `?demo=1` shortens the focus reward to 15 s.
+      awareness: {
+        demo: hasWindow && isDemoMode(window.location.search),
+        name: () => nameRef.current,
+        // Opted in AND the camera is on right now (Gentle is refused by the engine).
+        behindYouEligible: () => behindYouEligible(getHauntSettingsStore().get().behindYou, getPreviewSource()),
+        showRewardLine: (line) => rewardLine.show(line),
+      },
       reducedMotion: () => reducedMotion.get(),
       // A getter: the column and viewport can change between haunt starts.
       regions: measureRegions,
@@ -92,6 +114,7 @@ export function useHauntEngine(
     engine.start();
     return () => {
       engine.stop();
+      rewardLine.dispose();
       gate.dispose();
       if (gateRef.current === gate) gateRef.current = null;
     };

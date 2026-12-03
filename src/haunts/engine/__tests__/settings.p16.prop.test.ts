@@ -72,6 +72,7 @@ const patchArb = fc.record(
     mode: fc.constantFrom<HauntMode>('gentle', 'classic', 'nightmare'),
     noticeSeen: fc.boolean(),
     headphonesTipSeen: fc.boolean(),
+    behindYou: fc.boolean(),
   },
   { requiredKeys: [] },
 );
@@ -91,16 +92,16 @@ describe('Settings: round trip and safe defaults', () => {
 
   // Feature: haunt-feature, Property 16: Settings round trip and safe defaults
   // **Validates: Requirements 9.4**
-  it('Property 16: serializeSettings writes only the four settings keys, never rod_volume_cap or the legacy gentle key', () => {
+  it('Property 16: serializeSettings writes only the five settings keys, never rod_volume_cap or the legacy gentle key', () => {
     fc.assert(
       fc.property(hauntSettingsArb, (s) => {
         const ser = serializeSettings(s);
         expect(Object.keys(ser).sort()).toEqual(
-          [KEYS.sound, KEYS.mode, KEYS.noticeSeen, KEYS.headphonesTipSeen].sort(),
+          [KEYS.sound, KEYS.mode, KEYS.noticeSeen, KEYS.headphonesTipSeen, KEYS.behindYou].sort(),
         );
         expect(KEYS.volumeCap in ser).toBe(false);
         expect(KEYS.gentleLegacy in ser).toBe(false);
-        for (const k of [KEYS.sound, KEYS.noticeSeen, KEYS.headphonesTipSeen]) {
+        for (const k of [KEYS.sound, KEYS.noticeSeen, KEYS.headphonesTipSeen, KEYS.behindYou]) {
           expect(['true', 'false']).toContain(ser[k]);
         }
       }),
@@ -123,6 +124,8 @@ describe('Settings: round trip and safe defaults', () => {
           expectedBool(read(KEYS.headphonesTipSeen), DEFAULT_SETTINGS.headphonesTipSeen),
         );
         expect(out.noticeSeen).toBe(expectedBool(read(KEYS.noticeSeen), DEFAULT_SETTINGS.noticeSeen));
+        // Behind You is an opt-in: anything but the stored word 'true' means off.
+        expect(out.behindYou).toBe(read(KEYS.behindYou) === 'true');
       }),
       { numRuns: NUM_RUNS },
     );
@@ -130,8 +133,8 @@ describe('Settings: round trip and safe defaults', () => {
 
   // Feature: haunt-feature, Property 16: Settings round trip and safe defaults
   // **Validates: Requirements 9.6**
-  it('Property 16: an empty storage gives sound on, Classic mode, notice and tip not seen', () => {
-    const empty = { sound: true, mode: 'classic', noticeSeen: false, headphonesTipSeen: false };
+  it('Property 16: an empty storage gives sound on, Classic mode, notice and tip not seen, Behind You off', () => {
+    const empty = { sound: true, mode: 'classic', noticeSeen: false, headphonesTipSeen: false, behindYou: false };
     expect(parseSettings(() => null)).toEqual(empty);
     expect(DEFAULT_SETTINGS).toEqual(empty);
   });

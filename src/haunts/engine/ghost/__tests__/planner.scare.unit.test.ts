@@ -10,10 +10,12 @@ const ROLLS: ReturnRolls = {
   calm: 0, calmLen: 0, jumpLen: 0, glitchLen: 0, flickers: 0, evidence: 0, evidenceMsg: 0, evidenceRun: 0, spoiler: 0,
 };
 
+/** Each mode at the ladder step where it shows its ordinary close-up (the-watcher). */
+const CLOSE_UP_STEP = { classic: 4, nightmare: 3, tooScary: 2 } as const;
 function input(mode: HauntMode, awayMs: number, over: Partial<ReturnInput> = {}, rolls: Partial<ReturnRolls> = {}): ReturnInput {
   return {
     mode, awayMs, rolls: { ...ROLLS, ...rolls }, reducedMotion: false,
-    paragraph: 'A quiet paragraph.', lookAwayCount: 0, spoiler: null, messages: [], ...over,
+    paragraph: 'A quiet paragraph.', lookAwayCount: 0, ladderStep: CLOSE_UP_STEP[mode === 'gentle' ? 'classic' : mode], behindYou: false, name: null, spoiler: null, messages: [], ...over,
   };
 }
 

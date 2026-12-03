@@ -137,3 +137,183 @@
     transition-property: opacity;
   }
 }
+
+/*
+ * The awareness ladder (the-watcher). Margin lines use the warm paper colour (--text) with a faint
+ * blood-red glow (a text-shadow), never red text. Ink, edge and line effects fade in and out with
+ * opacity keyframes; under reduced motion only the edge effect changes (it loses its movement).
+ * None of them is placed over the reading column: lines sit beside it or in a band at the top edge,
+ * and the ink and edge shapes stay inside the outer 12% of each side.
+ */
+.haunt-stage .haunt-line {
+  margin: 0;
+  padding: 0 0.75rem;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.375rem;
+  font-weight: 500;
+  font-style: italic;
+  line-height: 1.35;
+  color: var(--text);
+  text-shadow:
+    0 0 0.7em var(--ink-glow),
+    0 0 0.15em var(--shadow);
+  overflow-wrap: anywhere;
+}
+.haunt-stage .haunt-layer > .haunt-line {
+  position: absolute;
+  top: 40%;
+  left: 0;
+  right: 0;
+}
+.haunt-stage .haunt-overlay > .haunt-line {
+  position: absolute;
+  top: 40%;
+}
+.haunt-stage .haunt-overlay > .haunt-line[data-spot] {
+  left: 0;
+}
+/* A phone has no room beside the column: the line goes to a band at the top edge. */
+.haunt-stage .haunt-line.haunt-line--band {
+  position: fixed;
+  top: 3.5rem;
+  left: 0;
+  right: 0;
+  width: auto;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  background: var(--bg-veil);
+}
+.haunt-overlay[data-overlay-kind='line'] {
+  z-index: 2;
+}
+.haunt-overlay[data-overlay-kind='line'] > .haunt-line {
+  animation: haunt-line-fade 2400ms ease-in-out both;
+}
+.haunt-overlay[data-overlay-kind='ink'] > svg {
+  animation: haunt-ink-fade var(--ink-ms, 2400ms) ease-in-out both;
+}
+.haunt-overlay[data-overlay-kind='edge'] > svg {
+  transform-origin: 50% 50%;
+  animation: haunt-edge-warp 2000ms ease-in-out both;
+}
+@keyframes haunt-line-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+}
+@keyframes haunt-ink-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+@keyframes haunt-edge-warp {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+  40% {
+    opacity: 1;
+    transform: scaleX(1.04);
+  }
+  70% {
+    opacity: 1;
+    transform: scaleX(0.97);
+  }
+}
+@keyframes haunt-edge-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40%,
+  70% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The warp becomes a slow fade of the same shapes: no movement. */
+  .haunt-overlay[data-overlay-kind='edge'] > svg {
+    animation: haunt-edge-fade 2400ms ease-in-out both;
+    transform: none;
+  }
+}
+
+/*
+ * Behind You (the-watcher): the reader's own camera image as CCTV, shown only inside a Return_Moment.
+ * Black and white, darkened and grainy come from CSS filters on the canvas and a static grain picture, so
+ * nothing flickers. Text uses theme variables; the caption has the margin-line glow. The camera
+ * indicator in the top bar sits above the stage and stays visible.
+ */
+.haunt-overlay[data-overlay-kind='cctv'] {
+  z-index: 1;
+}
+.haunt-stage .haunt-cctv {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.haunt-stage .haunt-cctv__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1) contrast(1.2) brightness(0.55);
+}
+.haunt-stage .haunt-cctv__ghost {
+  filter: grayscale(1) brightness(0.8);
+  transition: opacity 800ms ease;
+}
+.haunt-stage .haunt-cctv__grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.2;
+  mix-blend-mode: overlay;
+}
+/* Scan lines and a vignette. */
+.haunt-stage .haunt-cctv__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 55%, var(--shadow) 100%),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 2px, var(--shadow) 2px, var(--shadow) 3px);
+  opacity: 0.6;
+}
+.haunt-stage .haunt-cctv__time {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  margin: 0;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  color: var(--text-dim);
+}
+.haunt-stage .haunt-cctv__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12%;
+  margin: 0;
+  padding: 0 1rem;
+  text-align: center;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 500;
+  font-style: italic;
+  color: var(--text);
+  text-shadow:
+    0 0 0.7em var(--ink-glow),
+    0 0 0.15em var(--shadow);
+}

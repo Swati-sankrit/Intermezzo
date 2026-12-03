@@ -6,6 +6,7 @@
  * Two observers wrap real objects without changing them: `spyAudio` hands the haunt a Proxy of
  * the real restricted context that records each spatial panner wrapper the haunt receives.
  */
+import { EMPTY_RUNG } from '../engine/ghost/ladder';
 import { createGate } from '../engine/gate/gate';
 import { createReducedMotion } from '../engine/gate/reducedMotion';
 import { KEYS } from '../engine/settings';
@@ -215,7 +216,7 @@ export class EffectRun extends Run {
 export function plan(over: Partial<ReturnPlan> = {}): ReturnPlan {
   return {
     durationMs: 3000, qualifying: true, ambientFadeMs: 300, ghostStep: 2, ghostLingerMs: 1500,
-    falseCalmMs: null, jumpscare: null, glitch: null, shake: null, fade: null, evidence: null, spoiler: null,
+    falseCalmMs: null, jumpscare: null, rung: EMPTY_RUNG, behindYou: null, glitch: null, shake: null, fade: null, evidence: null, spoiler: null,
     ...over,
   };
 }

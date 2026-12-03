@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { visibleDialogs } from '../haunts/engine';
+import { setPreviewSource } from '../haunts/engine/ghost/behindYouSource';
 import type { ReadingContext } from '../haunts/engine/returnTypes';
 import { ConsentDialog } from './ConsentDialog';
 import { NoticeBanner } from './NoticeBanner';
@@ -13,6 +14,8 @@ interface AttentionLayerProps {
   suggestedSecs: number;
   /** Passed to the haunt layer. */
   reading: ReadingContext;
+  /** The reader's name, for the Behind You line only. */
+  readerName?: string | null;
   /** Library mode only: records reading stats from the attention signal. */
   stats?: StatsInput;
   children: () => ReactNode;
@@ -22,11 +25,16 @@ interface AttentionLayerProps {
  * Owns the single useAttention() call, so the controller runs only while the
  * reading view (not the library) is mounted. Never blocks reading.
  */
-export function AttentionLayer({ suggestedSecs, reading, stats, children }: AttentionLayerProps) {
-  const { status, chooseCamera, setIdleLimit, subscribeSignal } = useAttention();
+export function AttentionLayer({ suggestedSecs, reading, readerName = null, stats, children }: AttentionLayerProps) {
+  const { status, chooseCamera, setIdleLimit, subscribeSignal, getPreview } = useAttention();
 
   const { settings } = useHauntSettings();
   useStatsRecorder(stats, subscribeSignal);
+  // The haunts read the camera preview only through this slot (display only, for the opt-in Behind You scare).
+  useEffect(() => {
+    setPreviewSource(getPreview());
+    return () => setPreviewSource(null);
+  }, [getPreview]);
 
   useEffect(() => {
     setIdleLimit(3 * suggestedSecs * 1000);
@@ -49,7 +57,7 @@ export function AttentionLayer({ suggestedSecs, reading, stats, children }: Atte
         onDismiss={() => setDismissed(text)}
       />
       {children()}
-      <HauntLayer subscribeSignal={subscribeSignal} cameraChoice={status.choice} reading={reading} />
+      <HauntLayer subscribeSignal={subscribeSignal} cameraChoice={status.choice} reading={reading} readerName={readerName} />
     </>
   );
 }

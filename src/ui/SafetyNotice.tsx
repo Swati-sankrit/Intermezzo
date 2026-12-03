@@ -31,6 +31,9 @@ export function SafetyNotice() {
           Before the candle burns low
         </h2>
         <div id={textId}>
+          <p className="notice__text notice__tagline">
+            Stop reading, and something starts reading you.
+          </p>
           <p className="notice__text">
             If you look away, the room slowly stirs. The light dims and a shadow moves
             at the edge of the page. Your book stays in view.

@@ -22,6 +22,16 @@ export interface PoseReading {
   readonly yaw: number;
   /** Degrees. */
   readonly pitch: number;
+  /** Where the face is in the video frame, from the landmarks of the same detection. Four numbers, no landmarks. */
+  readonly box?: FaceBox | null;
+}
+
+/** A box in the unit square of a picture: x and y are the top left, width and height the size. All in 0..1. */
+export interface FaceBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface PoseSample {

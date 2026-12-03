@@ -16,6 +16,7 @@ import {
 } from './controllerState';
 import { initialDecisionState } from './decision';
 import { initialFallbackState, stepFallback } from './fallback';
+import type { CameraPreview } from './preview';
 import { createSignalBus, type SignalBus } from './signalBus';
 import type {
   AttentionPorts,
@@ -43,6 +44,8 @@ export interface AttentionControls {
   startCalibration(): void;
   cancelCalibration(): void;
   setDebounce(ms: number): void;
+  /** Display-only view of the camera, for the opt-in Behind You effect. */
+  getPreview(): CameraPreview;
 }
 
 function notYet(task: string): never {
@@ -167,6 +170,7 @@ export function createAttention(
     getStatus: status.get,
     subscribeStatus: status.subscribe,
     openCamera: cam.open,
+    getPreview: () => cam.preview,
     chooseCamera,
     setCameraOn: createSetCameraOn({ ports: p, core, status, cam, getBus: () => bus }),
     startCalibration: () => notYet('calibration, a later task'),

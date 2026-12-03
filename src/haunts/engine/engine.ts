@@ -4,6 +4,8 @@
  * detector, video or `src/attention/` import.
  */
 import { createAwayTracker } from './engineAway';
+import { createLadderTracker } from './engineLadder';
+import { SCARE_AWAY_MS } from './ghost/planParts';
 import { allowedIn, layersToRun, selectByMode } from './engineSelect';
 import { createRoster, FADE_MS } from './engineRoster';
 import { resolveWiring } from './engineWiring';
@@ -11,6 +13,7 @@ import { DEFAULT_MODE } from './ghost/mode';
 import type { HauntMode } from './ghost/mode';
 import { evaluate, nextChangeDelay } from './levelLogic';
 import type { LevelInput, LevelOutput } from './levelLogic';
+import { rewardLine } from './ghost/ladder';
 import { createReturnController } from './returnMoment';
 import type { AttentionSignalLike, EngineDeps, EngineState, HauntEngine, HauntLevel, Unsubscribe } from './types';
 
@@ -38,6 +41,15 @@ export function createHauntEngine(deps: EngineDeps): HauntEngine {
   let selection = selectByMode(uniqueHaunts, DEFAULT_MODE);
   let hauntIds = selection.leads.map((h) => h.id);
   const away = createAwayTracker(wiring.reading, deps.warn);
+  const aware = wiring.awareness;
+  const ladder = createLadderTracker(deps.scheduler, aware.demo === true, () => {
+    try {
+      const line = rewardLine(mode);
+      if (line !== null) aware.showRewardLine?.(line);
+    } catch (error) {
+      deps.warn(`reward line failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
   let started = false;
   let unsubSignal: Unsubscribe | null = null;
   let unsubSettings: Unsubscribe | null = null;
@@ -107,14 +119,29 @@ export function createHauntEngine(deps: EngineDeps): HauntEngine {
   }
   /** The Return_Moment for a `present` that ends a look-away. True when one started. */
   function beginReturn(awayStart: number, now: number): boolean {
+    const awayMs = Math.max(0, now - awayStart);
+    // A Distraction is a return after at least the Scare_Threshold; it raises the ladder step by one.
+    const ladderStep = awayMs >= SCARE_AWAY_MS ? ladder.distraction(mode) : ladder.step();
     const args = {
       mode,
-      awayMs: Math.max(0, now - awayStart),
+      awayMs,
       lookAwayCount: away.earlierCount(),
       reducedMotion: wiring.reducedMotion(),
+      ladderStep,
+      behindYou: mode !== 'gentle' && safely(() => aware.behindYouEligible?.() === true, false),
+      name: safely(() => aware.name?.() ?? null, null),
     };
     const plan = returns.begin(args, (ms) => recompute(ms));
     return plan !== null && output.level === 0;
+  }
+  /** Runs a caller-supplied getter; a throw is reported and gives `fallback`. */
+  function safely<T>(fn: () => T, fallback: T): T {
+    try {
+      return fn();
+    } catch (error) {
+      deps.warn(`awareness input failed: ${error instanceof Error ? error.message : String(error)}`);
+      return fallback;
+    }
   }
   function onSignal(signal: AttentionSignalLike): void {
     if (!started || signal.value === lastValue) return;
@@ -123,9 +150,13 @@ export function createHauntEngine(deps: EngineDeps): HauntEngine {
     if (signal.value === 'present') {
       const awayStart = events.find((e) => e.value === 'away')?.timestamp ?? null;
       events = [signal];
-      if (armed && wasAway && awayStart !== null && beginReturn(awayStart, signal.timestamp)) return;
+      const returned = armed && wasAway && awayStart !== null && beginReturn(awayStart, signal.timestamp);
+      // After the return is counted, so a first Distraction already has a step to earn back.
+      if (armed) ladder.startFocus(mode);
+      if (returned) return;
     } else {
       returns.abort('away');
+      ladder.cancelFocus();
       events = [...events, signal];
       previousLeadId = lastLeadId;
       rolls = { lead: deps.random(), companion: deps.random() };
@@ -141,7 +172,11 @@ export function createHauntEngine(deps: EngineDeps): HauntEngine {
     const wasArmed = armed;
     const wasMode = mode;
     armed = next.noticeSeen;
-    if (next.mode !== wasMode) setMode(next.mode);
+    if (next.mode !== wasMode) {
+      setMode(next.mode);
+      ladder.setMode(next.mode);
+      if (lastValue === 'present') ladder.startFocus(next.mode);
+    }
     if (armed && !wasArmed && lastValue === 'away') {
       // Escalation starts at level 1 from now, not from the remembered away time.
       events = [{ value: 'away', timestamp: deps.clock.now() }];
@@ -177,6 +212,7 @@ export function createHauntEngine(deps: EngineDeps): HauntEngine {
       previousLeadId = null;
       lastLeadId = null;
       away.reset();
+      ladder.reset();
       output = CALM;
     },
     getState(): EngineState {

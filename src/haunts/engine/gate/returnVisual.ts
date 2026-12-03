@@ -13,6 +13,8 @@ import type { TickScheduler } from './tickHost';
 import { buildGhostPicture } from './ghostPicture';
 import { overlayZoom } from '../ghost/imageFit';
 import { parseSvgMarkup } from './svgMarkup';
+import { createLineElement, planLineSpot, regionWidths } from './marginLine';
+import { createCctv } from './cctvOverlay';
 
 export interface ReturnVisualDeps {
   readonly root: HTMLElement;
@@ -38,6 +40,10 @@ const FADE_KIND: Readonly<Record<OverlayKind, FadeKind>> = {
   jumpscare: 'jumpscare',
   'card-hand': 'card',
   glitch: 'glitch',
+  ink: 'ink',
+  edge: 'edge',
+  line: 'line',
+  cctv: 'cctv',
 };
 
 function unit(n: number): number {
@@ -50,11 +56,14 @@ const NOOP_LAYER: VisualLayer = {
   setOpacity: () => {},
   setSweep: () => {},
   setLabel: () => {},
+  setLine: () => {},
   remove: () => {},
 };
 
 interface OverlayRecord {
   readonly layer: VisualLayer;
+  /** The overlay's element. Only `createCctv` adds children to it. */
+  readonly el: HTMLElement;
   fade(ms: number): void;
   destroy(): void;
 }
@@ -95,6 +104,24 @@ function createOverlay(kind: OverlayKind, deps: ReturnVisualDeps, isEnded: () =>
       el.style.transitionDuration = `${planOverlayFade(FADE_KIND[kind], fadeMs, deps.reduced())}ms`;
       el.style.opacity = String(unit(next));
     },
+    setLine(text) {
+      if (removed || isEnded()) return;
+      // A band at the top edge, or beside the column when a side region has room. Never over the column.
+      const w = regionWidths(root);
+      const spot = planLineSpot(w.left, w.right);
+      const p = createLineElement(doc, text, spot !== 'band');
+      if (spot !== 'band') {
+        // Beside the column: the same left edge and width as the side region it sits in.
+        p.setAttribute('data-spot', spot);
+        const region = root.querySelectorAll<HTMLElement>('.haunt-stage__region')[spot === 'left' ? 0 : 1];
+        const r = region?.getBoundingClientRect();
+        if (r !== undefined) {
+          p.style.left = `${r.left - root.getBoundingClientRect().left}px`;
+          p.style.width = `${r.width}px`;
+        }
+      }
+      el.replaceChildren(p);
+    },
     setSweep: () => {}, // Overlays never move: a sweep request is ignored.
     setLabel(text) {
       if (removed || isEnded()) return;
@@ -120,6 +147,7 @@ function createOverlay(kind: OverlayKind, deps: ReturnVisualDeps, isEnded: () =>
 
   return {
     layer,
+    el,
     fade(ms) {
       if (removed) return;
       el.style.transitionDuration = `${Math.max(0, ms)}ms`;
@@ -173,6 +201,30 @@ export function createReturnVisual(base: VisualOut, deps: ReturnVisualDeps): Ret
     },
     // Real Glitch effect: task 8.3. Until then the gate grants no flickers, so nothing flashes.
     runGlitch: (_spec: GlitchSpec) => ({ grantedFlickers: 0 }),
+    createCctv(spec) {
+      if (ended) return { remove: () => undefined };
+      const rec = createOverlay('cctv', deps, () => ended);
+      const fadeMs = (): number => planOverlayFade('cctv', 300, deps.reduced());
+      const cctv = createCctv(
+        { doc: deps.root.ownerDocument, parent: rec.el, scheduler: deps.scheduler, fadeOutMs: fadeMs, warn: deps.warn },
+        spec,
+      );
+      // `removeAll` and `destroy` clear the canvas at once; `fade` stops drawing first.
+      overlays.add({
+        layer: rec.layer,
+        el: rec.el,
+        fade(ms) {
+          cctv.finish();
+          rec.fade(ms);
+        },
+        destroy() {
+          cctv.destroy();
+          rec.destroy();
+        },
+      });
+      rec.layer.setOpacity(1, 300);
+      return cctv.handle;
+    },
     shake: (spec) => shake(spec.durationMs),
   };
 

@@ -51,7 +51,8 @@ export const reducedInputArb: fc.Arbitrary<ReturnInput> = fc
     if (shape === 'as-is') return { ...base, mode, reducedMotion: true };
     const rolls: Rolls = { ...base.rolls, calm };
     if (shape === 'longest') Object.assign(rolls, { calmLen: high, jumpLen: high });
-    return { ...base, mode, reducedMotion: true, awayMs: away, rolls };
+    // Step 4 shows a close-up in Classic, Nightmare and Too Scary (Behind You off), so the forced shapes keep their Jumpscare.
+    return { ...base, mode, reducedMotion: true, awayMs: away, rolls, ladderStep: 4, behindYou: false };
   });
 
 /**
@@ -156,7 +157,7 @@ describe('planReturn with reduced motion (ghost-dread)', () => {
     for (const mode of ['classic', 'nightmare'] as const) {
       const plan = planReturn({
         mode, awayMs: 60_000, rolls, reducedMotion: true,
-        paragraph: 'A quiet paragraph.', lookAwayCount: 0, spoiler: null, messages: [],
+        paragraph: 'A quiet paragraph.', lookAwayCount: 0, ladderStep: 4, behindYou: false, name: null, spoiler: null, messages: [],
       });
       expect(plan.falseCalmMs).toBe(800);
       expect(plan.jumpscare).toEqual({ startMs: 800, durationMs: 1400, render: 'fade' });
@@ -175,7 +176,7 @@ describe('planReturn with reduced motion (ghost-dread)', () => {
     };
     const input: ReturnInput = {
       mode: 'tooScary', awayMs: 5000, rolls, reducedMotion: true,
-      paragraph: 'A quiet paragraph.', lookAwayCount: 0, spoiler: null, messages: [],
+      paragraph: 'A quiet paragraph.', lookAwayCount: 0, ladderStep: 4, behindYou: false, name: null, spoiler: null, messages: [],
     };
     const plan = planReturn(input);
     expect(plan.falseCalmMs).toBeNull();

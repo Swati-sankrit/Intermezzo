@@ -1,7 +1,7 @@
 /**
  * Defaults for the optional engine inputs (task 5.8). No DOM, audio, camera or `src/attention/` access.
  */
-import type { EvidenceHost, ReadingContext, SpoilerHost } from './returnTypes';
+import type { AwarenessDeps, EvidenceHost, ReadingContext, SpoilerHost } from './returnTypes';
 import type { Regions } from './regions';
 import type { EngineDeps } from './types';
 const NO_READING: ReadingContext = {
@@ -27,6 +27,7 @@ export interface ResolvedWiring {
   reading: ReadingContext;
   evidence: EvidenceHost;
   spoiler: SpoilerHost;
+  awareness: AwarenessDeps;
   reducedMotion(): boolean;
   extraRandom(): number;
   effects: NonNullable<EngineDeps['effects']>;
@@ -39,6 +40,7 @@ export function resolveWiring(deps: EngineDeps): ResolvedWiring {
     reading: deps.reading ?? NO_READING,
     evidence: deps.evidence ?? NO_EVIDENCE,
     spoiler: deps.spoiler ?? NO_SPOILER,
+    awareness: deps.awareness ?? {},
     reducedMotion: deps.reducedMotion ?? (() => false),
     extraRandom: deps.extraRandom ?? fixedSeedRandom(),
     effects: deps.effects ?? [],

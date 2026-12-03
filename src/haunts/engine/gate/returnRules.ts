@@ -8,7 +8,7 @@ export const JUMP_ATTACK_MIN_MS = 20;
 /** Reduced motion: no startle, a normal fade-in. */
 export const JUMP_ATTACK_REDUCED_MS = 300;
 
-export type FadeKind = 'ghost' | 'jumpscare' | 'glitch' | 'card' | 'evidence';
+export type FadeKind = 'ghost' | 'jumpscare' | 'glitch' | 'card' | 'evidence' | 'ink' | 'edge' | 'line' | 'cctv';
 
 /** Shortest overlay fade under reduced motion, per kind (haunt-safety: slow fades, no sudden change). */
 const REDUCED_FADE_MIN_MS: Readonly<Record<FadeKind, number>> = {
@@ -17,6 +17,10 @@ const REDUCED_FADE_MIN_MS: Readonly<Record<FadeKind, number>> = {
   glitch: 500,
   card: 300,
   evidence: 500,
+  ink: 1000,
+  edge: 1000,
+  line: 1000,
+  cctv: 1000,
 };
 
 /** Non-finite and negative values become 0; -0 becomes 0. */

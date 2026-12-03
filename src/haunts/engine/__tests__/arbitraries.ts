@@ -200,6 +200,7 @@ export const hauntSettingsArb: fc.Arbitrary<HauntSettings> = fc.record({
   mode: fc.constantFrom<HauntMode>('gentle', 'classic', 'nightmare', 'tooScary'),
   noticeSeen: fc.boolean(),
   headphonesTipSeen: fc.boolean(),
+  behindYou: fc.boolean(),
 });
 
 const storageValueArb = fc.oneof(

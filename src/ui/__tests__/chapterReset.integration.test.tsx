@@ -65,6 +65,7 @@ function createSignalSource() {
     subscribeStatus: () => () => undefined,
     openCamera: async () => undefined, chooseCamera: () => undefined, setCameraOn: async () => undefined,
     startCalibration: () => undefined, cancelCalibration: () => undefined, setDebounce: () => undefined,
+    getPreview: () => ({ isOn: () => false, draw: () => null }),
   };
   return {
     api,

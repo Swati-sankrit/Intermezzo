@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { planReturn, type ReturnInput } from '../returnPlanner';
 import type { HauntMode } from '../mode';
-import { plannerInputArb, refAway, refScares } from './plannerReference';
+import { CLOSE_UP_STEP, plannerInputArb, refAway, refJumps, refScares } from './plannerReference';
 
 const NUM_RUNS = 500;
 const TIMEOUT_MS = 30_000;
@@ -36,6 +36,10 @@ const stepPartsArb: fc.Arbitrary<StepParts> = fc.record({
 });
 
 const buildStep = (p: StepParts, mode: HauntMode, away: number): Step => ({ input: { ...p.base, mode, awayMs: away } });
+/** A return on the mode's close-up step with Behind You off: the Jumpscare then depends on the away time alone. */
+const buildScareStep = (p: StepParts, mode: ScaryMode, away: number): Step => ({
+  input: { ...p.base, mode, awayMs: away, ladderStep: CLOSE_UP_STEP[mode], behindYou: false },
+});
 
 /** Mixed returns, one mode throughout, 1 to 40 returns. */
 const steadyForArb = (modeArb: fc.Arbitrary<ScaryMode>): fc.Arbitrary<Step[]> =>
@@ -54,7 +58,7 @@ const switchingArb: fc.Arbitrary<Step[]> = fc
 /** Every return in one scary mode and 5000 ms or more: a streak of scares. */
 const streakRunArb: fc.Arbitrary<Step[]> = fc
   .tuple(scaryModeArb, fc.array(fc.tuple(stepPartsArb, qualifyingAwayArb), { minLength: 4, maxLength: 30 }))
-  .map(([mode, parts]) => parts.map(([p, q]) => buildStep(p, mode, q)));
+  .map(([mode, parts]) => parts.map(([p, q]) => buildScareStep(p, mode, q)));
 
 /** Blocks of 4 to 6 scares in each of the three scary modes, in random order, with a short return between blocks. */
 const tourArb: fc.Arbitrary<Step[]> = fc
@@ -68,7 +72,7 @@ const tourArb: fc.Arbitrary<Step[]> = fc
     const steps: Step[] = [];
     let k = 0;
     modes.forEach((mode, b) => {
-      for (let j = 0; j < lens[b]; j += 1, k += 1) steps.push(buildStep(run[k][0], mode, run[k][1]));
+      for (let j = 0; j < lens[b]; j += 1, k += 1) steps.push(buildScareStep(run[k][0], mode, run[k][1]));
       if (b < 2) steps.push(buildStep(gaps[b][0], mode, gaps[b][1]));
     });
     return steps;
@@ -140,8 +144,8 @@ describe('planReturn does not depend on earlier returns (ghost-dread)', () => {
           expect(inOrder[i], `step ${i} alone`).toEqual(planReturn(s.input));
           expect(reversed[i], `step ${i} in reverse order`).toEqual(inOrder[i]);
           const plan = inOrder[i];
-          // The decision table, step by step, whatever came before.
-          expect(plan.jumpscare !== null, `scare at ${i}`).toBe(refScares(s.input));
+          // The rung table, step by step, whatever came before.
+          expect(plan.jumpscare !== null, `scare at ${i}`).toBe(refJumps(s.input));
           // Req 11.9: one Jumpscare value per plan; False_Calm none or 300 to 800 ms and only with a Jumpscare.
           if (plan.jumpscare === null) expect(plan.falseCalmMs).toBeNull();
           else if (plan.falseCalmMs !== null) {
@@ -157,7 +161,7 @@ describe('planReturn does not depend on earlier returns (ghost-dread)', () => {
 
   // Feature: ghost-dread, Property 12: The plan does not depend on earlier returns; at most one Jumpscare per plan
   // **Validates: Requirements 5.4, 20.3, 20.4**
-  it('Property 12: a run of returns of 5000 ms or more in one scary mode scares every time, with no gaps', () => {
+  it('Property 12: a run of returns of 5000 ms or more at the close-up step of one scary mode scares every time, with no gaps', () => {
     fc.assert(
       fc.property(streakRunArb, (steps) => {
         expect(planSequenceScares(steps)).toEqual(steps.map(() => true));

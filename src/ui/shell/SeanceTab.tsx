@@ -1,5 +1,6 @@
 import { LIBRARY_MESSAGES as MSG } from '../libraryMessages';
 import type { Profile } from '../../library/model';
+import { SeanceBehindYou } from './SeanceBehindYou';
 import { SeanceCamera } from './SeanceCamera';
 import { SeanceHaunt } from './SeanceHaunt';
 import { SeanceProfile, type SeanceProfileProps } from './SeanceProfile';
@@ -36,6 +37,7 @@ export function SeanceTab({ profile, actions, message, loading, onClearData }: S
       />
       <SeanceHaunt />
       <SeanceCamera />
+      <SeanceBehindYou />
       <SeanceSound />
       <SeanceVolume />
     </section>

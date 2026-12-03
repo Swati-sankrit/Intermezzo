@@ -55,6 +55,9 @@ export function returnInputArb(mode: HauntMode): fc.Arbitrary<ReturnInput> {
     reducedMotion: fc.boolean(),
     paragraph: paragraphArb,
     lookAwayCount: fc.integer({ min: 0, max: 10 }),
+    ladderStep: fc.integer({ min: 0, max: 5 }),
+    behindYou: fc.boolean(),
+    name: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
     spoiler: fc.oneof({ weight: 1, arbitrary: fc.constant(null) }, { weight: 3, arbitrary: spoilerSourceArb }),
     messages: messagePoolArb,
   });

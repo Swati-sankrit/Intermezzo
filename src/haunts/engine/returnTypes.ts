@@ -3,6 +3,8 @@
  */
 
 import type { HauntMode } from './ghost/mode';
+import type { CctvHandle, CctvSpec } from './ghost/cctv';
+import type { Rung } from './ghost/ladder';
 import type { Regions } from './regions';
 import type { AudioOut, VisualLayer, VisualOut } from './types';
 
@@ -33,6 +35,10 @@ export interface ReturnPlan {
   /** Null or 300..800. */
   readonly falseCalmMs: number | null;
   readonly jumpscare: { startMs: number; durationMs: number; render: 'full' | 'fade' } | null;
+  /** What this return does on the awareness ladder (the-watcher). Empty for a return that is not a Distraction. */
+  readonly rung: Rung;
+  /** Behind You (the reader's own camera image), or null. Planned only when the rung asks for it. */
+  readonly behindYou: { startMs: number; durationMs: number; caption: string } | null;
   /** durationMs in [100, 1000), flickers 1..3. */
   readonly glitch: { startMs: number; durationMs: number; flickers: number } | null;
   /** Too Scary Jumpscare with reduced motion off only; at most 300 ms. The gate renders it (task 25.6). */
@@ -46,7 +52,8 @@ export interface ReturnPlan {
   } | null;
 }
 
-export type OverlayKind = 'ghost' | 'jumpscare' | 'card-hand' | 'glitch';
+/** `ink`, `edge` and `line` are the awareness ladder's effects (the-watcher). */
+export type OverlayKind = 'ghost' | 'jumpscare' | 'card-hand' | 'glitch' | 'ink' | 'edge' | 'line' | 'cctv';
 
 export interface GlitchSpec {
   readonly durationMs: number;
@@ -56,6 +63,11 @@ export interface GlitchSpec {
 export interface ReturnVisualOut extends VisualOut {
   /** Full-viewport layer above the page. May cover the Reading_Column. The gate removes it when the Return_Moment ends. */
   createOverlay(kind: OverlayKind): VisualLayer;
+  /**
+   * Behind You: the reader's own camera image as a CCTV picture, drawn only while visible and never stored or
+   * sent (see `ghost/cctv.ts`). Ends with the Return_Moment at the latest. Returns a handle that ends it with a fade.
+   */
+  createCctv(spec: CctvSpec): CctvHandle;
   /** Tear bands and colour shift over the page. Text content is never changed. */
   runGlitch(spec: GlitchSpec): { grantedFlickers: number };
   /**
@@ -139,6 +151,17 @@ export interface SpoilerHost {
   hide(): void;
 }
 
+/** Inputs of the awareness ladder (the-watcher). Every field is optional. */
+export interface AwarenessDeps {
+  /** `?demo=1`: the focus reward needs 15 s instead of 60 s. Default: false. */
+  demo?: boolean;
+  /** Camera on and the reader opted in to Behind You. Default: never. */
+  behindYouEligible?(): boolean;
+  /** The reader's name, or null. Only the Behind You lines use it. */
+  name?(): string | null;
+  /** Shows the focus-reward line in the margin (not a Return_Moment). Default: shows nothing. */
+  showRewardLine?(line: string): void;
+}
 /**
  * Optional engine inputs added by ghost-dread task 5.8. Each has a safe no-op default, so a caller
  * that passes none behaves as before the Return_Moment existed.
@@ -150,6 +173,8 @@ export interface EngineWiringDeps {
   evidence?: EvidenceHost;
   /** Default: shows nothing. */
   spoiler?: SpoilerHost;
+  /** The awareness ladder inputs. Default: no demo, never Behind You, no name, no reward line. */
+  awareness?: AwarenessDeps;
   /** Current reduced-motion preference. Default: false. */
   reducedMotion?(): boolean;
   /** Return effects from the registry. Default: none. */

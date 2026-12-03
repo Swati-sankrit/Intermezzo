@@ -4,7 +4,7 @@ import { EMPTY_PLAN, planReturn, type ReturnInput } from '../returnPlanner';
 import { ghostDistance } from '../ghostDistance';
 import type { HauntMode } from '../mode';
 import type { ReturnPlan } from '../../returnTypes';
-import { classify, CLOSE_UP, plannerInputArb, referencePlan, refScares } from './plannerReference';
+import { classify, CLOSE_UP, refCaption, plannerInputArb, referencePlan, refScares } from './plannerReference';
 import { returnRollsArb } from './arbitraries';
 
 const NUM_RUNS = 300;
@@ -43,6 +43,8 @@ const MODE_SLOTS: readonly HauntMode[] = [
   ...Array<HauntMode>(25).fill('nightmare'),
   ...Array<HauntMode>(31).fill('tooScary'),
 ];
+/** The ladder step at which each mode shows its ordinary close-up (Gentle has none). */
+const MODE_CLOSE_UP_STEP: Partial<Record<HauntMode, number>> = { classic: 4, nightmare: 3, tooScary: 2 };
 /** Ten away slots: 4999 x3, 5000 x2, 5001 x2, and three drawn from the generator. null means "use the drawn value". */
 const AWAY_SLOTS = [4999, 4999, 4999, 5000, 5000, 5001, 5001, null, null, null] as const;
 /** Calm rolls with more values at or above 0.75, so a Jumpscare without a False_Calm is common enough. */
@@ -60,6 +62,9 @@ function coverageSample(): ReturnInput[] {
     mode: MODE_SLOTS[(i * 37) % 100],
     awayMs: AWAY_SLOTS[i % AWAY_SLOTS.length] ?? input.awayMs,
     reducedMotion: Math.floor(i / 3) % 2 === 0,
+    // Three inputs in four sit on the step where the mode shows its ordinary close-up (the-watcher), so the
+    // Jumpscare shapes stay as common as before the ladder; the fourth keeps the drawn step.
+    ladderStep: i % 4 === 3 ? input.ladderStep : MODE_CLOSE_UP_STEP[MODE_SLOTS[(i * 37) % 100]] ?? input.ladderStep,
     rolls: { ...input.rolls, calm: i % 4 === 0 ? input.rolls.calm : calm },
   }));
 }
@@ -77,6 +82,7 @@ const view = (plan: ReturnPlan) => ({
   ambientFadeMs: plan.ambientFadeMs,
   falseCalmMs: plan.falseCalmMs,
   jumpscare: plan.jumpscare,
+  behindYou: plan.behindYou,
   fade: plan.fade,
   glitch: plan.glitch,
   shake: plan.shake,
@@ -97,6 +103,7 @@ function parts(plan: ReturnPlan): Array<[string, number, number]> {
   const out: Array<[string, number, number]> = [];
   if (plan.falseCalmMs !== null) out.push(['falseCalm', 0, plan.falseCalmMs]);
   if (plan.jumpscare !== null) out.push(['jumpscare', plan.jumpscare.startMs, plan.jumpscare.startMs + plan.jumpscare.durationMs]);
+  if (plan.behindYou !== null) out.push(['behindYou', plan.behindYou.startMs, plan.behindYou.startMs + plan.behindYou.durationMs]);
   if (plan.fade !== null) out.push(['fade', plan.fade.startMs, plan.fade.startMs + plan.fade.durationMs]);
   return out;
 }
@@ -121,11 +128,19 @@ describe('planReturn (ghost-dread)', () => {
         }
         if (plan.jumpscare !== null) {
           const j = plan.jumpscare;
-          const [min, max] = input.reducedMotion ? [1000, 1400] : CLOSE_UP[input.mode];
-          expect(j.durationMs).toBeGreaterThanOrEqual(min);
-          expect(j.durationMs).toBeLessThanOrEqual(max);
+          if (plan.behindYou !== null) {
+            // Behind You, then the close-up (Too Scary step 3): fixed lengths, no False_Calm.
+            expect(plan.behindYou).toEqual({ startMs: 0, durationMs: 1400, caption: refCaption(input.name) });
+            expect(j.startMs).toBe(1400);
+            expect(j.durationMs).toBe(input.reducedMotion ? 1000 : 1300);
+            expect(plan.falseCalmMs).toBeNull();
+          } else {
+            const [min, max] = input.reducedMotion ? [1000, 1400] : CLOSE_UP[input.mode];
+            expect(j.durationMs).toBeGreaterThanOrEqual(min);
+            expect(j.durationMs).toBeLessThanOrEqual(max);
+            expect(j.startMs).toBe(plan.falseCalmMs ?? 0);
+          }
           expect(j.render).toBe(input.reducedMotion ? 'fade' : 'full');
-          expect(j.startMs).toBe(plan.falseCalmMs ?? 0);
           expect(plan.ambientFadeMs).toBe(300);
           expect(plan.qualifying).toBe(true);
           if (input.mode === 'tooScary') expect(plan.falseCalmMs).toBeNull();
@@ -145,6 +160,7 @@ describe('planReturn (ghost-dread)', () => {
         if (input.reducedMotion) {
           const jumpEnd = plan.jumpscare === null ? 0 : plan.jumpscare.startMs + plan.jumpscare.durationMs;
           expect(plan.fade).toEqual({ startMs: jumpEnd, durationMs: 600 });
+          expect(plan.durationMs).toBeGreaterThanOrEqual(Math.min(3000, jumpEnd + 600 + 300));
         } else {
           expect(plan.fade).toBeNull();
         }
@@ -213,7 +229,7 @@ describe('planReturn (ghost-dread)', () => {
       rolls: { calm: 0, calmLen: 0, jumpLen: 0, glitchLen: 0, flickers: 0, evidence: 0, evidenceMsg: 0, evidenceRun: 0, spoiler: 0 },
       reducedMotion: false,
       paragraph: 'A quiet paragraph.',
-      lookAwayCount: 0,
+      lookAwayCount: 0, ladderStep: 4, behindYou: false, name: null,
       spoiler: null,
       messages: [],
     });
@@ -246,7 +262,7 @@ describe('planReturn (ghost-dread)', () => {
             rolls: { ...clean, ...wild },
             reducedMotion: reduced,
             paragraph: '',
-            lookAwayCount: 0,
+            lookAwayCount: 0, ladderStep: 4, behindYou: false, name: null,
             spoiler: null,
             messages: [],
           };

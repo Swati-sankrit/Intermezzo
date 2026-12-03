@@ -6,13 +6,15 @@
  */
 import fc from 'fast-check';
 import type { OverlayKind } from '../returnTypes';
+/** The four overlay kinds this script exercises (the awareness ladder's kinds have their own tests). */
+export type ScriptKind = Exclude<OverlayKind, 'ink' | 'edge' | 'line' | 'cctv'>;
 
 export type Action =
   | { k: 'unlock' }
   | { k: 'begin' }
   | { k: 'end'; ms: number | undefined }
   | { k: 'rOpen'; jump: boolean }
-  | { k: 'overlay'; who: number; kind: OverlayKind }
+  | { k: 'overlay'; who: number; kind: ScriptKind }
   | { k: 'layerOp'; who: number; op: 'markup' | 'opacity' | 'label' | 'remove' }
   | { k: 'glitch'; who: number; flickers: number }
   | { k: 'portClose'; who: number }
@@ -28,8 +30,8 @@ export type Action =
 export type Script = readonly Action[];
 
 const whoArb = fc.integer({ min: 0, max: 9 });
-export const KINDS: readonly OverlayKind[] = ['ghost', 'jumpscare', 'card-hand', 'glitch'];
-const kindArb = fc.constantFrom<OverlayKind>(...KINDS);
+export const KINDS: readonly ScriptKind[] = ['ghost', 'jumpscare', 'card-hand', 'glitch'];
+const kindArb = fc.constantFrom<ScriptKind>(...KINDS);
 /** Fade arguments of endReturnMoment: missing, invalid, below, at and above the 100 ms cap. */
 const fadeArb = fc.constantFrom<number | undefined>(
   undefined, 0, 1, 30, 79, 80, 99, 100, 101, 150, 5000, -5, Number.NaN, Number.POSITIVE_INFINITY,

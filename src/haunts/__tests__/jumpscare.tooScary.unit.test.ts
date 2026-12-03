@@ -21,6 +21,7 @@ import {
   FakeAudioBuffer, FakeBufferSourceNode, createFakeAudioContextFactory, createFakeMatchMedia, createFakeStorage,
   createFakeTime, type FakeAudioContext,
 } from '../engine/__tests__/fakes';
+import { CLOSE_UP_STEP } from '../engine/__tests__/ghostHarness';
 
 const CAP = 0.8;
 const flush = async (): Promise<void> => {
@@ -179,9 +180,18 @@ afterEach(() => {
   rig?.dispose();
   rig = null;
 });
+/**
+ * The close-up now belongs to a ladder step (the-watcher), so each rig first lives through the earlier
+ * Distractions of its mode. The test's own look-away is then the one that shows the ordinary close-up.
+ */
 async function ready(mode: HauntMode, reduced = false, withSting = true): Promise<Rig> {
   rig = new Rig(mode, reduced, withSting);
   await rig.ready();
+  const earlier = mode === 'gentle' ? 0 : CLOSE_UP_STEP[mode] - 1;
+  for (let i = 0; i < earlier; i++) {
+    await rig.awayThenReturn(6000);
+    rig.advance(3500);
+  }
   return rig;
 }
 

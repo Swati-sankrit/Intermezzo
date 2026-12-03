@@ -7,6 +7,10 @@
   --accent: #e0a64a;
   --danger: #d9766b;
   --shadow: rgba(0, 0, 0, 0.6);
+  /* Blood-red ink for the awareness ladder: a faint glow and the margin wash, never text colour. */
+  --ink-red: #a3231a;
+  --ink-glow: color-mix(in srgb, var(--ink-red) 65%, transparent);
+  --bg-veil: color-mix(in srgb, var(--bg) 88%, transparent);
   --darkness: #0d0b0a;
   --candle-amber: #e0a64a;
   --candle-rose: #d9788a;

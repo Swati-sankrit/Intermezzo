@@ -13,7 +13,7 @@ function getStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
   }
 }
 
-const WATCHED_KEYS: readonly string[] = [KEYS.sound, KEYS.mode, KEYS.gentleLegacy, KEYS.noticeSeen, KEYS.headphonesTipSeen];
+const WATCHED_KEYS: readonly string[] = [KEYS.sound, KEYS.mode, KEYS.gentleLegacy, KEYS.noticeSeen, KEYS.headphonesTipSeen, KEYS.behindYou];
 
 /** Another tab wrote a setting: take its values, so every view here agrees with storage. */
 function followOtherTabs(target: SettingsStore): void {

@@ -98,7 +98,12 @@ export function ReaderView({ session, library, onLeave, saveFailure = null, onDi
     : undefined;
 
   return (
-    <AttentionLayer suggestedSecs={r.suggestedSecs} reading={reading} stats={stats}>
+    <AttentionLayer
+      suggestedSecs={r.suggestedSecs}
+      reading={reading}
+      readerName={session?.model.profile.displayName ?? null}
+      stats={stats}
+    >
       {() => (
         <div className="reader" onMouseMove={wake} onFocus={wake}>
           <header className={`reader__bar${awake ? ' reader__bar--awake' : ''}`}>

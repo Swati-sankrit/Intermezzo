@@ -51,10 +51,17 @@ assets-src/    original, unprocessed source assets kept outside public/,
   property-tested. UI components call those functions.
 - Components stay under 200 lines.
 - The attention module outputs only one thing: `present` or `away`, with a
-  timestamp. Nothing else in the app touches the camera.
+  timestamp. Nothing else in the app touches the camera. One exception, for
+  the opt-in "Behind you" effect: `src/attention/preview.ts` may hand the
+  existing stream's current frame and the Face Landmarker face box to a canvas
+  that is shown on the reader's own screen. It is display-only: no second
+  `getUserMedia`, no new model, and never `toDataURL`, `toBlob`,
+  `captureStream`, `fetch` or any storage of image data.
 - A haunt is one file in `src/haunts/` that exports the Haunt interface.
   Adding a haunt must not require editing the engine.
-- No video frame is stored, logged, or sent anywhere.
+- No video frame is stored, logged, or sent anywhere. The camera image may be
+  shown on the reader's own screen for the opt-in "Behind you" effect only,
+  display-only, never stored or sent.
 - Never add a dependency without stating its license.
 - Bundled images live in `public/ghosts/`; bundled audio lives in
   `public/sounds/`. Every file there is CC0 or the project's own work, with

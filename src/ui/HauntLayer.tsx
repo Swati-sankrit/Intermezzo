@@ -19,14 +19,16 @@ interface HauntLayerProps {
   cameraChoice?: CameraChoiceLike;
   /** Read-only view of the reader state, for the engine (chapter changes, active paragraph). */
   reading: ReadingContext;
+  /** The reader's name, for the Behind You line only. */
+  readerName?: string | null;
 }
 
 /** Wires the stage, gate, engine and first-run safety notice together. */
-export function HauntLayer({ subscribeSignal, cameraChoice = 'unanswered', reading }: HauntLayerProps) {
+export function HauntLayer({ subscribeSignal, cameraChoice = 'unanswered', reading, readerName = null }: HauntLayerProps) {
   const { settings } = useHauntSettings();
   const [hosts, setHosts] = useState<VisualHosts | null>(null);
   const gateRef = useRef<Gate | null>(null);
-  useHauntEngine(hosts, subscribeSignal, settings, gateRef, reading);
+  useHauntEngine(hosts, subscribeSignal, settings, gateRef, reading, readerName);
 
   return (
     <>
